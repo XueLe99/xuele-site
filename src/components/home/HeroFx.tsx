@@ -17,8 +17,8 @@ const COLORS = ["#6EE7F2", "#E8C56B", "#CFE8FF"];
  * Hero-only particle layer, stacked above the starfield (never replacing it).
  *
  * - Unmounted (WebGL context released) as soon as the hero scrolls out of view.
- * - While it is up the starfield drops its near layer (`sky.hero`), so at most
- *   two full-screen WebGL canvases run: mid/far stars + these particles.
+ * - While it is up the starfield hides its nearest stars (`sky.hero`), so the
+ *   two layers do not compete.
  * - Not rendered at all when useWebglFx() says no; the starfield / poster stays.
  * - Listens on `window`, so the layer itself stays `pointer-events: none`.
  */

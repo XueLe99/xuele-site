@@ -1,4 +1,4 @@
-/** Shared by the WebGL and Canvas-2D starfields. */
+/** Star helpers for the warp starfield (StarfieldWarp.tsx). */
 
 /** 70% white, 20% cool, 10% warm. */
 export const STAR_COLORS = ["#FFFFFF", "#CFE8FF", "#FFE9C4"] as const;
@@ -18,26 +18,24 @@ export function mulberry32(seed: number) {
   };
 }
 
-export const FRAME_MS = 1000 / 30;
-
 /**
- * requestAnimationFrame loop capped at ~30fps that stops while the tab is
+ * requestAnimationFrame loop (display rate) that stops while the tab is
  * hidden. `frame` receives the time since the previous frame in seconds.
  */
-export function startThrottledLoop(frame: (dt: number) => void): () => void {
+export function startFrameLoop(frame: (dt: number) => void): () => void {
   let raf = 0;
   let last = 0;
 
   const loop = (now: number) => {
     raf = requestAnimationFrame(loop);
-    const elapsed = now - last;
-    // 2ms tolerance so a 60Hz display lands on every second frame.
-    if (elapsed < FRAME_MS - 2) return;
+    const elapsed = last ? now - last : 16;
     last = now;
     frame(Math.min(elapsed, 100) / 1000);
   };
   const start = () => {
-    if (!raf && !document.hidden) raf = requestAnimationFrame(loop);
+    if (raf || document.hidden) return;
+    last = 0;
+    raf = requestAnimationFrame(loop);
   };
   const stop = () => {
     cancelAnimationFrame(raf);

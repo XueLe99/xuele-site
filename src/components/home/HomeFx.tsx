@@ -97,7 +97,8 @@ export function HomeFx() {
 
       /* ------------------------ ScrollTrigger scenes ------------------------ */
       const ctx = gsap.context(() => {
-        // Act 1: phrases light up muted → text (CSS reads --lit), camera pushes in.
+        // Act 1: phrases light up muted → text (CSS reads --lit). The camera
+        // moves between sections in motion/SectionBackdrop.tsx.
         const phrases = gsap.utils.toArray<HTMLElement>("[data-phrase]");
         if (phrases.length) {
           gsap.fromTo(
@@ -117,22 +118,8 @@ export function HomeFx() {
             },
           );
         }
-        gsap.fromTo(
-          sky,
-          { push: 0 },
-          {
-            push: 1,
-            ease: "none",
-            scrollTrigger: {
-              trigger: "#act-1",
-              start: "top bottom",
-              end: "bottom top",
-              scrub: 0.8,
-            },
-          },
-        );
 
-        // Act 4: stars dim to 40%, nebula and meteors pause.
+        // Act 4: stars dim to 40%.
         ScrollTrigger.create({
           trigger: "#act-4",
           start: "top 60%",

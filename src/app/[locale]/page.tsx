@@ -4,8 +4,10 @@ import { ContactAct } from "@/components/home/ContactAct";
 import { Experience } from "@/components/home/Experience";
 import { Hero } from "@/components/home/Hero";
 import { HomeFx } from "@/components/home/HomeFx";
+import { IntroOverlay } from "@/components/home/IntroOverlay";
 import { LabPreview } from "@/components/home/LabPreview";
 import { ProjectsSection } from "@/components/home/ProjectsSection";
+import { SectionGlows } from "@/components/home/SectionGlows";
 import { Skills } from "@/components/home/Skills";
 import { WhoIAm } from "@/components/home/WhoIAm";
 import { HomeMotion } from "@/components/motion/HomeMotion";
@@ -30,6 +32,10 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
 
   return (
     <>
+      {/* Opening intro overlay (once per session), animated by <OpeningIntro />. */}
+      <IntroOverlay locale={locale} />
+      {/* Fixed per-section glows, driven by <SectionBackdrop />; invisible without it. */}
+      <SectionGlows />
       {/* Acts 0–5: server-rendered text; <HomeFx /> layers the scroll animation on top. */}
       <Hero locale={locale} />
       <WhoIAm locale={locale} />

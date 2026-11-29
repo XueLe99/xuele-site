@@ -12,7 +12,7 @@ All copy comes from the approved site copy; nothing on the site is invented.
 
 - **Next.js 16** (App Router, Turbopack) + **TypeScript** + **Tailwind CSS v4**
 - **next-intl** — locales `zh` (default) and `en`, always-prefixed URLs
-- **three + @react-three/fiber** (WebGL starfield), **GSAP ScrollTrigger**,
+- Canvas 2D starfield, **GSAP ScrollTrigger**,
   **Lenis**, **Motion** — all loaded with dynamic `import()` after window load
   + idle; none of them is in the first-load JS
 - **GSAP motion layer** (`src/components/motion`, with `@gsap/react`,
@@ -91,24 +91,29 @@ star tile; a dot grid in light mode). `<BackgroundLive />` then picks a tier on
 the client and fades it in above the poster over 600ms — the poster always
 stays underneath, so there is never a black block.
 
-| Tier     | When                                                                                         | What                                                                 |
-| -------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| `poster` | SSR default; reduced motion, effects off, `saveData`, light theme, every page except home    | Static, no JS                                                        |
-| `lite`   | <768px, or no fine pointer, or no WebGL, or `hardwareConcurrency ≤ 4`                        | Canvas 2D: 150 stars / 2 layers, scroll parallax, 30fps              |
-| `webgl`  | Desktop otherwise                                                                            | R3F: 3 `Points` layers, fbm nebula, meteors, dpr ≤ 1.5, ~30fps       |
+| Tier     | When                                                                   | What                                                                    |
+| -------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `poster` | SSR default; `saveData`, light theme, every page except home           | Static, no JS                                                           |
+| `warp`   | Homepage, dark theme                                                   | Canvas 2D (`StarfieldWarp.tsx`): 600 stars (250 <768px), dpr ≤ 1.5, rAF paused while hidden; reduced motion / effects off: one static frame |
 
 The tier is re-evaluated when the effects toggle, the theme or a media query
-changes (`data-tier` on `[data-starfield-slot]` shows the current one). Live
-tiers are imported only after `load` + `requestIdleCallback`
-(`src/lib/after-load.ts`). The scene itself is plain three.js in
-`src/components/background/sky-scene.ts`; `StarfieldWebGL.tsx` is the R3F
-canvas with `frameloop="demand"` and a throttled invalidate loop that stops
-while the tab is hidden.
+changes (`data-tier` on `[data-starfield-slot]` shows the current one). The
+canvas is imported only after `load` + `requestIdleCallback`
+(`src/lib/after-load.ts`). Once it is on, the poster's stars and gradients step
+aside: the homepage base is a flat `#070A12` and only the section glows
+(effect 12) add colour.
+
+Every star has a depth in 0–1 and is projected from the screen centre. There
+is no idle drift, only twinkle (opacity 0.6 ↔ 1, 3–5s per star); the camera
+only moves during section transitions (effect 12).
 
 Scroll linkage goes through `src/lib/sky-store.ts` (a plain mutable object,
-written by ScrollTrigger, read once per frame): `push` (act 1, camera z
-0 → -40, near stars stretch ≤1.5x), `dim` (act 4, brightness 40%, nebula and
-meteors paused), `gather` (act 5, stars drift toward `[data-contact-target]`).
+written by ScrollTrigger, read once per frame): `z` / `warp` / `tint` / `base`
+(the section warp, written by `motion/SectionBackdrop.tsx`), `dim` (act 4,
+brightness 40%), `gather` (act 5, stars drift toward `[data-contact-target]`),
+`hero` (nearest stars step aside under the hero particles), `heroScroll` (hero
+parallax: stars rise by up to 0.1x, nearer ones more; written by
+`motion/ParallaxHero.tsx`). The static frame redraws on `notifySky()`.
 
 ## Scroll storytelling
 
@@ -118,8 +123,8 @@ effects off nothing runs.
 
 | Act | Effect                                                                                          | Tech                          |
 | --- | ----------------------------------------------------------------------------------------------- | ----------------------------- |
-| 0   | Mask-reveal lines (500ms / 80ms stagger), chips fade (40ms stagger); name, tagline and role line: see the motion layer | CSS (`globals.css`) + GSAP    |
-| 1   | Phrases light up muted → text (`--lit`), camera push                                            | ScrollTrigger scrub           |
+| 0   | Parallax scene (effect 10), opening intro (effect 11); mask-reveal lines (500ms / 80ms stagger), chips fade (40ms stagger); name, tagline and role line: see the motion layer | CSS (`globals.css`) + GSAP    |
+| 1   | Phrases light up muted → text (`--lit`)                                                         | ScrollTrigger scrub           |
 | 2   | Constellation lines draw (600ms), stars light accent; chip ↔ star hover highlight               | Motion `inView` + `animate`   |
 | 3   | Star-trail stroke draws with scroll, nodes pop when reached, entries cross-fade (`motion/ScrollStory.tsx`) | ScrollTrigger                 |
 | 4   | Stars dim                                                                                       | ScrollTrigger → sky store     |
@@ -152,11 +157,81 @@ nothing on their own. Exceptions are noted in the last column.
 | 7  | Section heading line masks               | `HeadingMasks.tsx`      | layout        | —                                                                  |
 | 8  | Projects horizontal gallery              | `ProjectsGallery.tsx`   | home page     | —                                                                  |
 | 9  | Lab card → demo Flip                     | `LabFlip.tsx`           | layout        | —                                                                  |
+| 10 | Parallax hero (layer speeds on scroll)   | `ParallaxHero.tsx`      | home page     | optional: `scroll` in `sky-scene.ts` LAYERS / `sky.heroScroll`     |
+| 11 | Opening intro (once per session)         | `OpeningIntro.tsx`      | home page     | `<IntroOverlay />` in `[locale]/page.tsx` + `home/IntroOverlay.tsx`, the gate `<script>` in `[locale]/layout.tsx` (+ `lib/opening-intro-script.ts`), `lib/opening-intro.ts` and its use in `hero-clock.ts` / `TitleIntro.tsx` / `RoleDecode.tsx`, the effect 11 block in `motion.css` |
+| 12 | Section glows + starfield warp           | `SectionBackdrop.tsx`   | home page     | `<SectionGlows />` in `[locale]/page.tsx` (+ `home/SectionGlows.tsx`, `lib/section-looks.ts`), the "Section glows" block in `globals.css`; the starfield then simply never moves |
 
 `data-intro-hold` keeps the hero name, tagline and role line invisible until
 their intro starts. It is a 2.5s CSS animation, not a declaration: if the
 script never runs the text appears by itself, and a `<noscript>` rule disables
-the hold entirely.
+the hold entirely. While the opening intro overlay is pending the hold lasts
+3.4s, and while it plays (`<html data-intro="play" | "reveal">`) OpeningIntro
+owns it; the name intro waits for its release (`src/lib/opening-intro.ts`).
+
+### Parallax hero (effect 10)
+
+`Hero.tsx` renders a 100svh scene that starts under the sticky header. Each
+`[data-parallax]` layer has a speed s = on-screen movement ÷ scroll distance;
+ParallaxHero counter-translates it by `y = scroll × (1 − s)`, scrubbed from
+"top top" to "bottom top" (natural scroll, no pin, no pointer parallax).
+
+| Layer (far → near)           | Desktop | Mobile (<768px, `data-parallax-mobile`) |
+| ---------------------------- | ------- | --------------------------------------- |
+| Stars (canvas, by depth)     | 0 – 0.1 | —                                       |
+| Antigravity particle ring    | 0.2     | scrolls with the page                   |
+| Skyline `#1B2340`            | 0.25    | 0.125                                   |
+| Hills `#11151F`              | 0.45    | hidden                                  |
+| Name block (WESTLY / 陈学礼 / role) | 0.6 | 0.3                                  |
+| Foreground `#070A12` + 1px rim light | 1 | 1                                     |
+
+The foreground is filled with the page background and continues into
+`.hero-ground` (headline, tagline, chips, buttons), so the scene sinks into
+the page without a seam while the faster foreground climbs over the name.
+Dark theme only: the light theme hides the silhouettes.
+
+**Placeholder art** — `public/parallax/skyline.svg`, `hills.svg`,
+`foreground.svg` are generated placeholders (each < 30KB, 5120 wide,
+`preserveAspectRatio="xMidYMax slice"` so they always span the width). Replace
+them with the final art under the same names; keep the fills, and in
+`foreground.svg` keep a solid bottom edge plus the rim-light stroke along the
+top contour. Layer heights are in `globals.css` (`.hero-layer-*`).
+
+### Section glows and warp (effect 12)
+
+The base colour is `#070A12` for the whole page; only glows change. A fixed
+`.section-glows` layer (z -9: above the starfield canvas, below all content)
+holds two radial glows per section in one hue — main 640px at 14%, secondary
+420px at 8%, offset (below 768px: main ×0.6, no secondary). Colours and
+positions are in `src/lib/section-looks.ts`.
+
+Per section one timeline, `start: "top 70%"`, `end: "top 30%"`, `scrub: 0.8`,
+`power2.inOut`, carries the camera and the glows: the camera moves by the
+section's Δz (WhoIAm 0.30, Skills / Experience / Projects 0.35, Lab 0.45,
+Contact 0.30; halved below 768px), the section's glows cross-fade in over the
+previous ones (opacity only), stars streak radially (length = frame Δz ×
+900px, ≤ 18px; below 768px ×450, ≤ 9px), take on up to 30% of the new glow
+colour, and the canvas dips from 0.6 to 0.4 at peak speed. The section heading
+(the `<h2>`) scales 0.92 → 1 and fades in on the same timeline (power2.out);
+its lines keep the mask reveal of effect 7. Outside the windows the camera is
+still; scrolling back reverses it. While a section is active its main glow
+drifts y -8vh → 8vh, x ±4vw. The starfield is at full opacity over the hero
+and 0.6 after it (blended during the WhoIAm transition).
+
+Reduced motion / effects off: the starfield is a static frame, no warp, no
+tweens; the glows switch instantly when a section's top passes mid-viewport.
+Dark theme only: the light theme hides the glows and keeps the dot grid.
+
+### Opening intro (effect 11)
+
+Once per browser session (`sessionStorage["xl-intro"]`), homepage only:
+`XL` signature draws (DrawSVG, 1.0s) → `#11151F` panel rises (0.45s) →
+"Build · Research · Discover" (0.6s) → hold 0.3s → panel leaves upward (0.5s)
+→ hero layers settle from scale 1.15 (far → near) → name intro. About 2.6s;
+1.2s on mobile without the drawing. Skip: the "跳过 / Skip" button, a click,
+wheel, scroll or Escape. Reduced motion / effects off / already seen: an inline
+script in `<head>` sets `<html data-intro="skip">` before first paint and the
+overlay is never shown. If JS never runs, CSS hides the overlay after 3s; the
+hero always renders underneath, so LCP is not blocked.
 
 Rules the layer follows:
 
@@ -178,7 +253,7 @@ Rules the layer follows:
 
 | Hook                                                        | Where                                 | Used by                           |
 | ----------------------------------------------------------- | ------------------------------------- | --------------------------------- |
-| `[data-starfield-slot]` (`data-tier`) inside `<Background />` | `src/components/background`         | Canvas-2D / WebGL starfield       |
+| `[data-starfield-slot]` (`data-tier`) inside `<Background />` | `src/components/background`         | Canvas-2D warp starfield          |
 | `#act-0 … #act-5` with `data-act="act-N"`, `data-act-name`  | `src/components/home/Act.tsx`         | ScrollTrigger scenes              |
 | `[data-hero-line]`, `[data-hero-chip]`, `[data-scroll-hint]` | `Hero.tsx`                            | Hero entrance (CSS)               |
 | `[data-title-name]`, `[data-title-tagline]`, `[data-role-decode]`, `[data-intro-hold]` | `Hero.tsx`  | Title intro, role decode          |
@@ -190,6 +265,8 @@ Rules the layer follows:
 | `[data-constellation-line]`, `[data-star]`, `[data-star-chip]` | `Constellation.tsx`, `Skills.tsx`  | Constellation draw + hover        |
 | `[data-timeline-stroke]`, `[data-timeline-node]`, `[data-timeline-item]` | `Experience.tsx`         | Star-trail timeline               |
 | `[data-magnetic]`, `[data-contact-target]`                  | buttons site-wide, `ContactAct.tsx`   | Magnetic buttons, star gathering  |
+| `[data-hero-scene]`, `[data-parallax]`, `[data-parallax-mobile]`, `[data-intro-layer]` | `Hero.tsx` | Parallax hero, opening intro layer settle |
+| `[data-opening-intro]` (`data-intro-veil` / `-mark` / `-panel` / `-tagline` / `-skip`), `<html data-intro>` | `IntroOverlay.tsx`, gate script | Opening intro |
 | `[data-demo-slot="low-light" \| "kernel" \| "pathfinding"]` (`data-demo-state` = `static` / `loading` / `live`) | `src/components/lab/DemoSlot.tsx` | Sandpack demos |
 
 Everything is visible and complete without these enhancements.
@@ -285,7 +362,7 @@ src/
   raw.d.ts                 type for `?raw` imports
   components/
     background/            Background.tsx (poster), BackgroundLive.tsx (tier selection),
-                           StarfieldLite.tsx (Canvas 2D), StarfieldWebGL.tsx + sky-scene.ts (R3F / three)
+                           StarfieldWarp.tsx (Canvas 2D), star-utils.ts
     fx/                    FxProvider.tsx (useFx)
     lab/                   CodeSnippet.tsx (shiki, server), DemoSlot.tsx (lazy mount),
                            SandpackDemo.tsx (the only Sandpack import)
