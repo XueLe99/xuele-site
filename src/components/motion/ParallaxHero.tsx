@@ -20,7 +20,7 @@ const NARROW = "(max-width: 767.98px)";
  * name and the scene sinks into the page.
  *
  *   ≥768px   particles 0.2, skyline 0.25, hills 0.45, name 0.6, foreground 1;
- *            mid star layer 0.1 (WebGL sky via `sky.heroScroll`), far stars 0
+ *            stars up to 0.1, nearer ones more (via `sky.heroScroll`)
  *   <768px   `data-parallax-mobile`: skyline 0.125, name 0.3, foreground 1
  *
  * Transforms only (`y`). Reduced motion / effects off: nothing runs and every

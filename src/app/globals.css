@@ -598,9 +598,9 @@
   background-size: 24px 24px;
 }
 /*
- * Live tiers (Canvas 2D / WebGL) mount above the poster and fade in over 600ms
- * once their first frame is drawn. The poster stays underneath; only its static
- * star pattern steps aside so it does not double up with the moving stars.
+ * The live starfield (Canvas 2D) mounts above the poster and fades in over
+ * 600ms once its first frame is drawn. The poster stays underneath; its static
+ * stars and gradients step aside so they do not double up with the canvas.
  */
 .bg-live,
 .bg-live-layer {
@@ -617,7 +617,12 @@
 .bg-poster-stars {
   transition: opacity 600ms ease-out;
 }
-.bg-root:has(.bg-live-layer[data-on]) .bg-poster-stars {
+.bg-poster-gradients {
+  transition: opacity 600ms ease-out;
+}
+/* Homepage starfield: the base is a flat --bg, only the section glows add colour. */
+.bg-root:has(.bg-live-layer[data-on]) .bg-poster-stars,
+.bg-root:has(.bg-live-layer[data-on]) .bg-poster-gradients {
   opacity: 0;
 }
 /* Readability: dark radial vignette under the (left-aligned) text column. */
@@ -691,37 +696,46 @@
 }
 
 /* ------------------------------------------------------------------ */
-/* Section backdrop (home page): one fixed layer above the starfield,  */
-/* below all content. <SectionBackdrop /> drives the vars per section; */
-/* without it the layer stays invisible. Dark theme only.               */
+/* Section glows (home page, effect 12): fixed layer above the         */
+/* starfield canvas (z -10), below all content. The base stays --bg;   */
+/* <SectionBackdrop /> only cross-fades (opacity) and drifts           */
+/* (transform) the glows. Invisible without it. Dark theme only.       */
 /* ------------------------------------------------------------------ */
-.section-bg {
-  --bg: #070a12;
-  --glow-color: #6ee7f2;
-  --glow-a: 0%;
-  --glow-x: 18%;
-  --glow-y: 18%;
-  --glow-dx: 0%;
-  --glow-dy: 0%;
-  --glow-r: 600px;
-  --glow: radial-gradient(
-    circle var(--glow-r) at calc(var(--glow-x) + var(--glow-dx)) calc(var(--glow-y) + var(--glow-dy)),
-    color-mix(in srgb, var(--glow-color) var(--glow-a), transparent),
-    transparent
-  );
+.section-glows {
   position: fixed;
   inset: 0;
   z-index: -9;
+  overflow: hidden;
   pointer-events: none;
-  opacity: var(--sb-opacity, 0);
-  background: var(--glow), var(--bg);
+}
+.section-glow {
+  --r: 640px;
+  --a: 14%;
+  position: absolute;
+  width: calc(var(--r) * 2);
+  height: calc(var(--r) * 2);
+  margin: calc(var(--r) * -1) 0 0 calc(var(--r) * -1);
+  border-radius: 50%;
+  opacity: 0;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--c) var(--a), transparent),
+    transparent
+  );
+}
+.section-glow-secondary {
+  --r: 420px;
+  --a: 8%;
 }
 @media (max-width: 767.98px) {
-  .section-bg {
-    --glow-r: 300px;
+  .section-glow-main {
+    --r: 384px;
+  }
+  .section-glow-secondary {
+    display: none;
   }
 }
-.light .section-bg {
+.light .section-glows {
   display: none;
 }
 
