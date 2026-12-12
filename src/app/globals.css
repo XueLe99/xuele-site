@@ -891,9 +891,7 @@ html.lenis body {
   opacity: calc(1 - var(--tp));
 }
 .hero-art-day,
-.hero-glint,
 .hero-glints,
-.hero-bird,
 .hero-birds,
 .hero-day-extra,
 [data-day-extra] {
@@ -919,9 +917,6 @@ html.lenis body {
 }
 /* Daytime glints: one third of the night starfield, clustered on the sun. */
 .hero-glints {
-  display: none;
-}
-.light .hero-glints {
   display: block;
   position: absolute;
   inset: 0;
@@ -961,9 +956,6 @@ html.lenis body {
 }
 /* Flock above the skyline. Hidden when motion is reduced or effects are off. */
 .hero-birds {
-  display: none;
-}
-.light .hero-birds {
   display: block;
   position: absolute;
   inset: 0;
