@@ -10,7 +10,7 @@ import { STORAGE, THEME_COLOR } from "@/config";
  */
 export const noFlashScript = `(function(){try{var d=document.documentElement,v=null;try{v=localStorage.getItem(${JSON.stringify(
   STORAGE.theme,
-)})}catch(e){}var t=v==="light"||v==="dark"?v:(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark");d.classList.toggle("light",t==="light");d.classList.toggle("dark",t==="dark");d.style.setProperty("--tp",t==="light"?"1":"0");var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",t==="light"?${JSON.stringify(
+)})}catch(e){}var t=v==="light"||v==="dark"?v:(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark");d.classList.toggle("light",t==="light");d.classList.toggle("dark",t==="dark");d.style.setProperty("--tp",t==="light"?"1":"0");d.dataset.ink=t==="light"?"on-light":"on-dark";d.dataset.settled=t==="light"?"light":"dark";var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",t==="light"?${JSON.stringify(
   THEME_COLOR.light,
 )}:${JSON.stringify(
   THEME_COLOR.dark,

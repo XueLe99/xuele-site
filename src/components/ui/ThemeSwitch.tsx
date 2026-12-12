@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { setTheme, useTheme, type Theme } from "@/lib/prefs";
+import { setTheme, syncProgressInk, themeTransition, useTheme, type Theme } from "@/lib/prefs";
 import "./theme-switch.css";
 
 /**
@@ -209,7 +209,9 @@ export function ThemeSwitch({
   };
 
   const follow = () => {
-    paint(readTp());
+    const p = readTp();
+    syncProgressInk(p, false);
+    paint(p);
     raf.current = requestAnimationFrame(follow);
   };
 
@@ -238,8 +240,9 @@ export function ThemeSwitch({
     const root = document.documentElement;
     root.style.transition = "none";
     root.style.setProperty("--tp", String(readTp()));
+    syncProgressInk(readTp(), false);
     void root.offsetWidth;
-    root.style.transition = `--tp ${ms}ms cubic-bezier(0.2, 0.8, 0.2, 1)`;
+    root.style.transition = themeTransition(`${ms}ms cubic-bezier(0.2, 0.8, 0.2, 1)`);
     root.style.setProperty("--tp", target === 1 ? "1" : "0");
     raf.current = requestAnimationFrame(follow);
     const handler = (event: TransitionEvent) => {
@@ -284,8 +287,9 @@ export function ThemeSwitch({
       if (event.cancelable) event.preventDefault();
       const p = clamp01(d.p + dx / TRAVEL);
       const root = document.documentElement;
-      root.style.transition = "none";
+      root.style.transition = themeTransition(null);
       root.style.setProperty("--tp", String(p));
+      syncProgressInk(p, false);
       if (!reducedMotion()) paint(p);
     };
 
