@@ -77,9 +77,12 @@ The content schema lives in `src/content/schema.ts`; add entries to
   `.light` = light) and are exposed to Tailwind through `@theme inline`
   (`bg-bg`, `bg-surface`, `text-text`, `text-muted`, `text-primary`,
   `text-accent`, `border-border`, …).
-- Class strategy: `<html class="dark">` by default. A blocking inline script
-  (`src/lib/no-flash.ts`) applies the stored theme before first paint and keeps
-  `<meta name="theme-color">` in sync.
+- Class strategy: `<html class="dark">` by default (also the no-JS fallback).
+  A blocking inline script (`src/lib/no-flash.ts`) applies the stored theme
+  before first paint — or the system `prefers-color-scheme` when nothing is
+  stored — and keeps `<meta name="theme-color">` in sync. The header control
+  is `ThemeSwitch` (`src/components/ui/ThemeSwitch.tsx`); it reads and writes
+  the same store.
 - **Effects off** toggle: persisted in `localStorage["fx-off"]` (`"1"` = off),
   mirrored as `<html data-fx="off">`. Read it in client components with
   `useFx()` from `src/components/fx/FxProvider.tsx`.

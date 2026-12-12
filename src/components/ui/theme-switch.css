@@ -1,0 +1,204 @@
+/*
+ * Theme switch. Track and knob colours, radii, and the knob glow are the
+ * design spec. The html.light / html.dark class (not React state) positions
+ * the knob, so the control is correct before hydration.
+ */
+
+.theme-switch {
+  --switch-moon: #e6e9f2;
+  /* Gold family of the light-mode glow (#e8c56b), darkened so the
+     14px sun reads on the white knob. */
+  --switch-sun: #c4922a;
+  --switch-ease: cubic-bezier(0.6, 0, 0.2, 1);
+
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 64px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  appearance: none;
+  background-color: #0b0e17;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.04),
+    0 2px 6px rgba(0, 0, 0, 0.32);
+  color: inherit;
+  line-height: 0;
+  vertical-align: middle;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 260ms var(--switch-ease),
+    box-shadow 260ms var(--switch-ease);
+}
+
+.theme-switch::-moz-focus-inner {
+  border: 0;
+}
+
+/* Glassy top sheen. Does not change the 64×32 track. */
+.theme-switch::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.2),
+    rgba(255, 255, 255, 0) 46%
+  );
+  pointer-events: none;
+}
+
+html.light .theme-switch {
+  background-color: #f3f3f6;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 0 0 1px rgba(20, 20, 24, 0.06),
+    0 2px 8px rgba(20, 16, 8, 0.1);
+}
+
+.theme-switch:focus {
+  outline: none;
+}
+
+.theme-switch:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+  border-radius: 10px;
+}
+
+.theme-switch-knob {
+  position: absolute;
+  z-index: 1;
+  top: 2px;
+  left: 2px;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background-color: #1e2433;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 1px 2px rgba(0, 0, 0, 0.35),
+    0 0 12px 2px rgba(110, 231, 242, 0.45);
+  transform: translateX(0);
+  transition:
+    transform 260ms var(--switch-ease),
+    background-color 260ms var(--switch-ease),
+    box-shadow 260ms var(--switch-ease);
+}
+
+html.light .theme-switch-knob {
+  background-color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 1px 3px rgba(20, 16, 8, 0.12),
+    0 0 14px 3px rgba(232, 197, 107, 0.55);
+  transform: translateX(32px);
+}
+
+.theme-switch-knob::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.28),
+    rgba(255, 255, 255, 0) 42%
+  );
+  pointer-events: none;
+}
+
+.theme-switch-icon {
+  position: absolute;
+  z-index: 1;
+  top: 7px;
+  left: 7px;
+  display: block;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.theme-switch-icon--moon {
+  color: var(--switch-moon);
+  opacity: 1;
+}
+
+.theme-switch-icon--sun {
+  color: var(--switch-sun);
+}
+
+html.light .theme-switch-icon--moon {
+  opacity: 0;
+}
+
+html.light .theme-switch-icon--sun {
+  opacity: 1;
+}
+
+/* Particle flight hides both glyphs; the canvas draws the squares. */
+.theme-switch.is-animating .theme-switch-icon {
+  opacity: 0;
+}
+
+.theme-switch-particles {
+  position: absolute;
+  z-index: 2;
+  top: -8px;
+  left: -8px;
+  width: 80px;
+  height: 48px;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.theme-switch.is-animating .theme-switch-particles {
+  opacity: 1;
+}
+
+/* Page-wide theme-anim (see prefs.ts) would otherwise replace the knob's
+   transform transition. These rules win on specificity while it is set. */
+html.theme-anim .theme-switch {
+  transition-property: background-color, box-shadow;
+  transition-duration: 260ms;
+  transition-timing-function: var(--switch-ease);
+}
+
+html.theme-anim .theme-switch-knob {
+  transition-property: transform, background-color, box-shadow;
+  transition-duration: 260ms;
+  transition-timing-function: var(--switch-ease);
+}
+
+html.theme-anim .theme-switch-icon {
+  transition-property: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Simple crossfade of the two glyphs. The knob does not slide and no
+     particles run (the global reduced-motion rule already collapses
+     transform duration). Specificity + !important beats that rule. */
+  .theme-switch-icon {
+    transition-property: opacity !important;
+    transition-duration: 160ms !important;
+    transition-timing-function: ease !important;
+  }
+
+  .theme-switch,
+  .theme-switch-knob {
+    transition-property: background-color, box-shadow !important;
+    transition-duration: 160ms !important;
+    transition-timing-function: ease !important;
+  }
+}

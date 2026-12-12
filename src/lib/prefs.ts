@@ -8,6 +8,9 @@ import { STORAGE, THEME_COLOR } from "@/config";
  * data-fx, written pre-paint by the no-flash script) is the source of truth;
  * localStorage only persists it. Components subscribe via useSyncExternalStore,
  * so the server render uses the defaults and hydration never mismatches.
+ *
+ * First visit (no stored theme) follows prefers-color-scheme in the no-flash
+ * script. An explicit choice is what gets written to localStorage.
  */
 
 export type Theme = "dark" | "light";
@@ -41,13 +44,28 @@ function readTheme(): Theme {
   return document.documentElement.classList.contains("light") ? "light" : "dark";
 }
 
+const THEME_ANIM_MS = 400;
+let themeAnimTimer = 0;
+
 function applyTheme(theme: Theme) {
   const root = document.documentElement;
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!reduced) {
+    root.classList.add("theme-anim");
+    // Flush so the transition rules exist before the theme class flips.
+    void root.offsetWidth;
+  }
   root.classList.toggle("light", theme === "light");
   root.classList.toggle("dark", theme === "dark");
   document
     .querySelector('meta[name="theme-color"]')
     ?.setAttribute("content", THEME_COLOR[theme]);
+  if (!reduced) {
+    window.clearTimeout(themeAnimTimer);
+    themeAnimTimer = window.setTimeout(() => {
+      root.classList.remove("theme-anim");
+    }, THEME_ANIM_MS);
+  }
 }
 
 export function setTheme(theme: Theme) {

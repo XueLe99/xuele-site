@@ -2,14 +2,18 @@ import { STORAGE, THEME_COLOR } from "@/config";
 
 /**
  * Blocking inline script for <head>. Runs before first paint:
- * - applies the stored theme (default: dark) as a class on <html> and syncs theme-color
+ * - applies the stored theme, or the system preference when nothing is stored
+ *   (no-JS and private-mode fallback: the server's `dark` class)
+ * - syncs <meta name="theme-color">
  * - sets <html data-fx="off"> when effects were disabled
- * Keep in sync with src/lib/prefs.ts.
+ * Does not write localStorage. Keep in sync with src/lib/prefs.ts.
  */
-export const noFlashScript = `(function(){try{var d=document.documentElement,s=localStorage;if(s.getItem(${JSON.stringify(
+export const noFlashScript = `(function(){try{var d=document.documentElement,v=null;try{v=localStorage.getItem(${JSON.stringify(
   STORAGE.theme,
-)})==="light"){d.classList.remove("dark");d.classList.add("light");var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",${JSON.stringify(
+)})}catch(e){}var t=v==="light"||v==="dark"?v:(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark");d.classList.toggle("light",t==="light");d.classList.toggle("dark",t==="dark");var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",t==="light"?${JSON.stringify(
   THEME_COLOR.light,
-)})}if(s.getItem(${JSON.stringify(
+)}:${JSON.stringify(
+  THEME_COLOR.dark,
+)});try{if(localStorage.getItem(${JSON.stringify(
   STORAGE.fxOff,
-)})==="1")d.setAttribute("data-fx","off")}catch(e){}})()`;
+)})==="1")d.setAttribute("data-fx","off")}catch(e){}}catch(e){}})()`;
