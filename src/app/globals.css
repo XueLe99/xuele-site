@@ -895,6 +895,113 @@ html.lenis body {
   background: radial-gradient(#FFF4D6 0, rgba(232, 197, 107, 0.55) 40%, transparent 70%);
   pointer-events: none;
 }
+/* Daytime glints: one third of the night starfield, clustered on the sun. */
+.hero-glints {
+  display: none;
+}
+.light .hero-glints {
+  display: block;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.hero-glint {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--s);
+  height: var(--s);
+  margin-left: calc(var(--s) / -2);
+  margin-top: calc(var(--s) / -2);
+  border-radius: 50%;
+  background: #E8C56B;
+  opacity: var(--o);
+}
+@media (max-width: 767.98px) {
+  .hero-glint:nth-child(n + 84) {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-fx="off"]) .hero-glint {
+    animation: hero-glint var(--dur) ease-in-out infinite;
+    animation-delay: var(--delay);
+  }
+}
+@keyframes hero-glint {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  50% {
+    opacity: 0.6;
+  }
+}
+/* Flock above the skyline. Hidden when motion is reduced or effects are off. */
+.hero-birds {
+  display: none;
+}
+.light .hero-birds {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+}
+.hero-bird {
+  position: absolute;
+  top: var(--y);
+  left: 0;
+  width: 12px;
+  height: 12px;
+}
+.hero-bird-v {
+  display: block;
+  overflow: visible;
+  transform-origin: 50% 70%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-fx="off"]) .hero-bird {
+    animation: hero-bird-fly 20s linear infinite;
+    animation-delay: var(--delay);
+  }
+  html:not([data-fx="off"]) .hero-bird-v {
+    animation: hero-bird-flap 0.7s ease-in-out infinite;
+    animation-delay: var(--flap);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .light .hero-birds {
+    display: none;
+  }
+}
+html[data-fx="off"] .hero-birds {
+  display: none;
+}
+@keyframes hero-bird-fly {
+  0% {
+    transform: translate3d(100vw, 0, 0);
+  }
+  30% {
+    transform: translate3d(62vw, -4px, 0);
+  }
+  60% {
+    transform: translate3d(28vw, 3px, 0);
+  }
+  100% {
+    transform: translate3d(-16px, 0, 0);
+  }
+}
+@keyframes hero-bird-flap {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(0.55);
+  }
+}
 .hero-layer-skyline {
   z-index: 2;
   height: 100%;

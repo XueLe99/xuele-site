@@ -96,7 +96,7 @@ stays underneath, so there is never a black block.
 | Tier     | When                                                         | What                                                                                                                          |
 | -------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
 | `poster` | SSR default; dark `saveData`; every page except home         | Static. Light keeps the dot grid and the gold/cyan wash; dark keeps gradients + stars                                        |
-| `clouds` | Homepage, light theme                                        | 3 CSS clouds, `#FFFFFF` at 70%, blur 24px, one 72s drift. Static with reduced motion / effects off. No stars                  |
+| `clouds` | Homepage, light theme                                        | 3 CSS clouds, `#FFFFFF` at 70%, blur 24px, one 72s drift. Static with reduced motion / effects off. No starfield               |
 | `warp`   | Homepage, dark theme                                         | Canvas 2D (`StarfieldWarp.tsx`): 600 stars (250 <768px), dpr ≤ 1.5, rAF paused while hidden; reduced motion / effects off: one static frame |
 
 The tier is re-evaluated when the effects toggle, the theme or a media query
@@ -193,7 +193,11 @@ The foreground is filled with the page background (`#070A12` at night,
 `.hero-ground` (headline, tagline, chips, buttons), so the scene sinks into
 the page without a seam while the faster foreground climbs over the name.
 Light mode swaps in `*-day.svg` (fill only), a warm gold horizon, and the sun
-on the 0.2 layer. Particles stay on in both themes: night uses the cyan/gold
+on the 0.2 layer. That same layer holds 200 sunlight glints (83 below 768px,
+one third of the night starfield), `#E8C56B` dots of 2–3px clustered on the sun,
+twinkling 0.15–0.6 over 3–6s and frozen when motion is reduced. A flock of four
+12px `#B9B09C` birds crosses above the skyline every 20s and is hidden when
+motion is reduced. Particles stay on in both themes: night uses the cyan/gold
 palette at 70% opacity (900 / 300); day uses `#9A6B12` at 35% opacity and half
 the count. Reduced motion and effects off leave the layers at rest and skip
 the WebGL particles, same as before.
