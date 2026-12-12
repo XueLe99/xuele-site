@@ -51,8 +51,9 @@ function findParts(): Part[] {
  *
  * Reduced motion / effects off: no warp, no tweens — the glows switch
  * instantly when a section's top passes the middle of the viewport, and the
- * static starfield is redrawn once at the hero edge. Dark theme only (CSS
- * hides the glow layer in light mode; the starfield is not mounted there).
+ * static starfield is redrawn once at the hero edge. In the light theme the
+ * same opacity cross-fade runs, but CSS recolors the glows gold and cyan at
+ * 12% and the starfield is not mounted.
  */
 export function SectionBackdrop() {
   const { enabled } = useMotion();

@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { useWebglFx } from "@/components/fx/useWebglFx";
 import { setHeroIntro } from "@/lib/hero-intro";
+import { useTheme } from "@/lib/prefs";
 import { sky } from "@/lib/sky-store";
 
 // React Bits Antigravity (src/components/Antigravity.tsx): its own chunk,
@@ -11,7 +12,9 @@ import { sky } from "@/lib/sky-store";
 // on screen.
 const Antigravity = dynamic(() => import("@/components/Antigravity"), { ssr: false });
 
-const COLORS = ["#6EE7F2", "#E8C56B", "#CFE8FF"];
+const NIGHT_COLORS = ["#6EE7F2", "#E8C56B", "#CFE8FF"];
+/** Daytime dust. Passed as-is (no Antigravity lightMode remap). */
+const DAY_COLOR = "#9A6B12";
 
 /**
  * Hero-only particle layer, stacked above the starfield (never replacing it).
@@ -20,10 +23,12 @@ const COLORS = ["#6EE7F2", "#E8C56B", "#CFE8FF"];
  * - While it is up the starfield hides its nearest stars (`sky.hero`), so the
  *   two layers do not compete.
  * - Not rendered at all when useWebglFx() says no; the starfield / poster stays.
+ * - Light theme: gold dust (#9A6B12, 35% opacity, half the count). No stars.
  * - Listens on `window`, so the layer itself stays `pointer-events: none`.
  */
 export function HeroFx() {
   const { enabled, desktop } = useWebglFx();
+  const light = useTheme() === "light";
   const ref = useRef<HTMLDivElement>(null);
   const [inView, setInView] = useState(false);
   // The intro plays on the first mount only, not every time the hero returns.
@@ -76,12 +81,12 @@ export function HeroFx() {
         <>
           <div className="hero-fx-canvas">
             <Antigravity
-              colors={COLORS}
-              count={desktop ? 900 : 300}
+              colors={light ? [DAY_COLOR] : NIGHT_COLORS}
+              count={light ? (desktop ? 450 : 150) : desktop ? 900 : 300}
               particleSize={0.7}
               ringRadius={6}
               magnetRadius={8}
-              opacity={0.7}
+              opacity={light ? 0.35 : 0.7}
               maxDevicePixelRatio={1.5}
               clickBurst
               intro={!seen}

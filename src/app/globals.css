@@ -638,7 +638,8 @@
 
 /* ------------------------------------------------------------------ */
 /* React Bits WebGL layers: hero particles (Antigravity), Lab grid scan */
-/* Client-only, dark theme only; see HeroFx.tsx / LabBackdrop.tsx.       */
+/* Client-only; see HeroFx.tsx / LabBackdrop.tsx. Light uses its own     */
+/* palette (gold dust, light grid lines) and drops the dark vignettes.   */
 /* ------------------------------------------------------------------ */
 @keyframes fx-layer-in {
   from {
@@ -669,6 +670,10 @@
     transparent 78%
   );
 }
+/* Daytime: the name is already dark on the cream sky. */
+.light .hero-fx-vignette {
+  display: none;
+}
 /* Lab: the one effect on the page. Its solid base covers the star poster. */
 .lab-fx {
   position: fixed;
@@ -694,12 +699,22 @@
     transparent
   );
 }
+/* Same veil in the light page colour, so the scan stays visible and the type stays dark-on-light. */
+.light .lab-fx-veil {
+  background: radial-gradient(
+    ellipse min(1100px, 100vw) 80% at 50% 45%,
+    rgb(246 245 241 / 0.55),
+    rgb(246 245 241 / 0.2) 70%,
+    transparent
+  );
+}
 
 /* ------------------------------------------------------------------ */
 /* Section glows (home page, effect 12): fixed layer above the         */
 /* starfield canvas (z -10), below all content. The base stays --bg;   */
 /* <SectionBackdrop /> only cross-fades (opacity) and drifts           */
-/* (transform) the glows. Invisible without it. Dark theme only.       */
+/* (transform) the glows. Invisible without it. Light theme recolors   */
+/* them gold and cyan at 12% opacity.                                  */
 /* ------------------------------------------------------------------ */
 .section-glows {
   position: fixed;
@@ -735,16 +750,61 @@
     display: none;
   }
 }
-.light .section-glows {
-  display: none;
+/* Light: gold main glow, cyan secondary, both at 12%. Inline --c stays the night hue. */
+.light .section-glow-main {
+  background: radial-gradient(closest-side, rgb(232 197 107 / 0.12), transparent);
+}
+.light .section-glow-secondary {
+  background: radial-gradient(closest-side, rgb(14 111 120 / 0.12), transparent);
 }
 
-.light .bg-poster-gradients,
+/* Light: no stars. Gradients become a gold and cyan wash at opacity 0.10. */
 .light .bg-poster-stars {
   display: none;
 }
+.light .bg-poster-gradients {
+  background:
+    radial-gradient(60% 50% at 18% 12%, rgb(232 197 107 / 0.1), transparent 70%),
+    radial-gradient(50% 45% at 85% 30%, rgb(14 111 120 / 0.1), transparent 70%),
+    radial-gradient(45% 40% at 55% 95%, rgb(232 197 107 / 0.1), transparent 70%);
+}
 .light .bg-poster-grid {
   display: block;
+}
+
+/* Light homepage clouds (BackgroundLive tier "clouds"). One 72s loop.
+   Reduced motion and effects-off leave each cloud at its --x / --y. */
+.bg-clouds {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.bg-cloud {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  width: var(--w);
+  height: var(--h);
+  border-radius: 50%;
+  background: #ffffff;
+  opacity: 0.7;
+  filter: blur(24px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-fx="off"]) .bg-clouds:not([data-still]) .bg-cloud {
+    left: 0;
+    animation: bg-cloud-drift 72s linear infinite;
+    animation-delay: var(--delay);
+  }
+}
+@keyframes bg-cloud-drift {
+  from {
+    transform: translateX(calc(-100% - 48px));
+  }
+  to {
+    transform: translateX(calc(100vw + 48px));
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -791,7 +851,12 @@ html.lenis body {
   pointer-events: none;
 }
 .light .hero-scene::before {
-  display: none;
+  background: linear-gradient(
+    to top,
+    rgba(232, 197, 107, 0.28),
+    rgba(232, 197, 107, 0.1) 35%,
+    transparent 65%
+  );
 }
 .hero-layer {
   position: absolute;
@@ -813,6 +878,22 @@ html.lenis body {
 .hero-layer-fx {
   top: 0;
   z-index: 1;
+}
+/* Daytime sun, light theme only. Centred at 72% / 36% of this 0.2 layer, behind the skyline. */
+.hero-sun {
+  display: none;
+}
+.light .hero-sun {
+  display: block;
+  position: absolute;
+  left: 72%;
+  top: 36%;
+  width: 180px;
+  height: 180px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(#FFF4D6 0, rgba(232, 197, 107, 0.55) 40%, transparent 70%);
+  pointer-events: none;
 }
 .hero-layer-skyline {
   z-index: 2;
@@ -878,9 +959,15 @@ html.lenis body {
   position: relative;
   background: linear-gradient(to bottom, var(--bg) 0, var(--bg) 45%, transparent);
 }
-/* Light theme: no night scenery (like the starfield and particles). */
-.light .hero-art {
+/* Night silhouettes by default; day fills only in light. One is in flow at a time. */
+.hero-art-day {
   display: none;
+}
+.light .hero-art-night {
+  display: none;
+}
+.light .hero-art-day {
+  display: block;
 }
 
 /*
