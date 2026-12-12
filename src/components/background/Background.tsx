@@ -20,6 +20,7 @@ export function Background({ live = true }: { live?: boolean }) {
     <div className="bg-root" aria-hidden="true" data-background>
       <div className="bg-poster" data-background-poster>
         <div className="bg-poster-gradients" />
+        <div className="bg-poster-day" />
         <svg className="bg-poster-stars" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <pattern

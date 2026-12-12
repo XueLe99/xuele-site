@@ -44,28 +44,20 @@ function readTheme(): Theme {
   return document.documentElement.classList.contains("light") ? "light" : "dark";
 }
 
-const THEME_ANIM_MS = 400;
-let themeAnimTimer = 0;
-
 function applyTheme(theme: Theme) {
   const root = document.documentElement;
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!reduced) {
-    root.classList.add("theme-anim");
-    // Flush so the transition rules exist before the theme class flips.
-    void root.offsetWidth;
-  }
+  /* Snap the progress variable without replaying its transition. The switch
+     animates --tp first and only then commits the class. */
+  const transition = root.style.transition;
+  root.style.transition = "none";
+  root.style.setProperty("--tp", theme === "light" ? "1" : "0");
   root.classList.toggle("light", theme === "light");
   root.classList.toggle("dark", theme === "dark");
+  void root.offsetWidth;
+  root.style.transition = transition;
   document
     .querySelector('meta[name="theme-color"]')
     ?.setAttribute("content", THEME_COLOR[theme]);
-  if (!reduced) {
-    window.clearTimeout(themeAnimTimer);
-    themeAnimTimer = window.setTimeout(() => {
-      root.classList.remove("theme-anim");
-    }, THEME_ANIM_MS);
-  }
 }
 
 export function setTheme(theme: Theme) {
