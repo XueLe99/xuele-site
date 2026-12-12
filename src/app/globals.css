@@ -914,6 +914,27 @@ html.lenis body {
   padding-bottom: 29cqh;
   pointer-events: auto;
 }
+/*
+ * Daytime: the foreground leaves are the page colour, so they cut the dark
+ * subtitle. A cream wash sits under the type and above those silhouettes.
+ * The layer itself ignores hits so the scroll hint (in the foreground) still
+ * receives them; the text block opts back in.
+ */
+.light .hero-layer-name {
+  z-index: 6;
+  pointer-events: none;
+}
+.light .hero-layer-name .container-site {
+  pointer-events: auto;
+}
+.light .hero-layer-name::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(ellipse 520px 200px at 50% 64%, rgba(246, 245, 241, 0.85), transparent);
+  pointer-events: none;
+}
 .hero-layer-fg {
   z-index: 5;
   height: 100%;
