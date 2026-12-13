@@ -1,5 +1,37 @@
 @import "tailwindcss";
 
+/* Drag progress. 0 = night, 1 = day. Registered so it can transition. */
+@property --tp {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+@property --text {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f3f3f6;
+}
+@property --muted {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #9aa0b4;
+}
+@property --primary {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #6ee7f2;
+}
+@property --accent {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #e8c56b;
+}
+@property --on-primary {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #070a12;
+}
+
 /* Class strategy: <html class="dark"> (default) or <html class="light">. */
 @custom-variant dark (&:where(.dark, .dark *));
 @custom-variant light (&:where(.light, .light *));
@@ -9,13 +41,17 @@
 /* ------------------------------------------------------------------ */
 :root {
   color-scheme: dark;
-  --bg: #070a12;
-  --surface: rgb(17 21 31 / 0.8);
-  --surface-solid: #11151f;
+  /* Committed theme is still the .light / .dark class. These mix with --tp so
+     a drag previews dusk without flipping that class until the snap lands. */
+  --bg: color-mix(in oklab, #070a12, #f6f5f1 calc(var(--tp) * 100%));
+  --surface: color-mix(in oklab, rgb(17 21 31 / 0.8), #ffffff calc(var(--tp) * 100%));
+  --surface-solid: color-mix(in oklab, #11151f, #ffffff calc(var(--tp) * 100%));
   --surface-blur: 8px;
-  --border: #1e2433;
-  --muted: #9aa0b4;
+  --border: color-mix(in oklab, #1e2433, #e4e2da calc(var(--tp) * 100%));
+  /* Foreground colours do not mix. They swap when the mixed --bg crosses
+     relative luminance 0.18 (oklab mix, p = 0.5073) and ease for 120ms. */
   --text: #f3f3f6;
+  --muted: #9aa0b4;
   --primary: #6ee7f2;
   --accent: #e8c56b;
   --on-primary: #070a12;
@@ -28,16 +64,48 @@
 
 .light {
   color-scheme: light;
-  --bg: #f6f5f1;
-  --surface: #ffffff;
-  --surface-solid: #ffffff;
   --surface-blur: 0px;
-  --border: #e4e2da;
-  --muted: #5e5e68;
-  --text: #141418;
+}
+
+/* Ink while --tp is between the ends. On the dark side of the luminance
+   threshold the background is rgb(116, 118, 121); only near-white / near-black
+   clears 4.5:1 there. Settled themes below restore the original tokens. */
+html[data-ink="on-dark"] {
+  --text: #ffffff;
+  --muted: #fefefe;
+  --primary: #6ee7f2;
+  --accent: #e8c56b;
+  --on-primary: #070a12;
+}
+html[data-ink="on-light"] {
+  --text: #000000;
+  --muted: #040404;
   --primary: #0e6f78;
   --accent: #9a6b12;
   --on-primary: #ffffff;
+}
+html[data-settled="dark"] {
+  --text: #f3f3f6;
+  --muted: #9aa0b4;
+  --primary: #6ee7f2;
+  --accent: #e8c56b;
+  --on-primary: #070a12;
+}
+html[data-settled="light"] {
+  --text: #141418;
+  --muted: #5e5e68;
+  --primary: #0e6f78;
+  --accent: #9a6b12;
+  --on-primary: #ffffff;
+}
+
+html {
+  transition:
+    --text 120ms ease,
+    --muted 120ms ease,
+    --primary 120ms ease,
+    --accent 120ms ease,
+    --on-primary 120ms ease;
 }
 
 @theme inline {
@@ -574,6 +642,7 @@
 .bg-poster-gradients {
   position: absolute;
   inset: 0;
+  opacity: calc(1 - var(--tp));
   background:
     radial-gradient(60% 50% at 18% 12%, rgb(27 42 74 / 0.55), transparent 70%),
     radial-gradient(50% 45% at 85% 30%, rgb(58 37 96 / 0.4), transparent 70%),
@@ -585,17 +654,27 @@
   width: 100%;
   height: 100%;
 }
-/* Light: no stars, a static dot grid of #0E6F78 at 6%. */
+/* Day dot grid. Opacity follows --tp (0 at night, 1 at day). */
 .bg-poster-grid {
   position: absolute;
   inset: 0;
-  display: none;
+  opacity: var(--tp);
   background-image: radial-gradient(
     circle at center,
     rgb(14 111 120 / 0.06) 1.5px,
     transparent 2px
   );
   background-size: 24px 24px;
+}
+.bg-poster-day {
+  position: absolute;
+  inset: 0;
+  opacity: var(--tp);
+  background:
+    radial-gradient(60% 50% at 18% 12%, rgb(232 197 107 / 0.1), transparent 70%),
+    radial-gradient(50% 45% at 85% 30%, rgb(14 111 120 / 0.1), transparent 70%),
+    radial-gradient(45% 40% at 55% 95%, rgb(232 197 107 / 0.1), transparent 70%);
+  pointer-events: none;
 }
 /*
  * The live starfield (Canvas 2D) mounts above the poster and fades in over
@@ -609,16 +688,13 @@
 }
 .bg-live-layer {
   opacity: 0;
-  transition: opacity 600ms ease-out;
 }
 .bg-live-layer[data-on] {
-  opacity: 1;
+  opacity: calc(1 - var(--tp));
+  animation: fx-layer-in 600ms ease-out;
 }
 .bg-poster-stars {
-  transition: opacity 600ms ease-out;
-}
-.bg-poster-gradients {
-  transition: opacity 600ms ease-out;
+  opacity: calc(1 - var(--tp));
 }
 /* Homepage starfield: the base is a flat --bg, only the section glows add colour. */
 .bg-root:has(.bg-live-layer[data-on]) .bg-poster-stars,
@@ -671,8 +747,16 @@
   );
 }
 /* Daytime: the name is already dark on the cream sky. */
-.light .hero-fx-vignette {
-  display: none;
+.hero-fx-night,
+.hero-fx-day {
+  position: absolute;
+  inset: 0;
+}
+.hero-fx-night {
+  opacity: calc(1 - var(--tp));
+}
+.hero-fx-day {
+  opacity: var(--tp);
 }
 /* Lab: the one effect on the page. Its solid base covers the star poster. */
 .lab-fx {
@@ -758,19 +842,7 @@
   background: radial-gradient(closest-side, rgb(14 111 120 / 0.12), transparent);
 }
 
-/* Light: no stars. Gradients become a gold and cyan wash at opacity 0.10. */
-.light .bg-poster-stars {
-  display: none;
-}
-.light .bg-poster-gradients {
-  background:
-    radial-gradient(60% 50% at 18% 12%, rgb(232 197 107 / 0.1), transparent 70%),
-    radial-gradient(50% 45% at 85% 30%, rgb(14 111 120 / 0.1), transparent 70%),
-    radial-gradient(45% 40% at 55% 95%, rgb(232 197 107 / 0.1), transparent 70%);
-}
-.light .bg-poster-grid {
-  display: block;
-}
+/* Night gradients fade out as --tp rises; .bg-poster-day fades in. */
 
 /* Light homepage clouds (BackgroundLive tier "clouds"). One 72s loop.
    Reduced motion and effects-off leave each cloud at its --x / --y. */
@@ -779,6 +851,7 @@
   inset: 0;
   overflow: hidden;
   pointer-events: none;
+  opacity: var(--tp);
 }
 .bg-cloud {
   position: absolute;
@@ -858,6 +931,16 @@ html.lenis body {
     transparent 65%
   );
 }
+/* Warm dusk wash. 0 at night and day, strongest (0.35) at p = 0.5. */
+.hero-scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: #e89a5b;
+  opacity: calc(0.35 * sin(var(--tp) * 180deg));
+  pointer-events: none;
+}
 .hero-layer {
   position: absolute;
   inset-inline: 0;
@@ -875,15 +958,29 @@ html.lenis body {
   transform-origin: 50% 100%;
   user-select: none;
 }
+/* Night and day silhouettes share a layer. Opacity is --tp, so both stay
+   mounted and halfway is dusk. Day-only extras use the same variable. */
+.hero-art-night,
+.hero-art-day {
+  position: absolute;
+  inset: 0;
+}
+.hero-art-night {
+  opacity: calc(1 - var(--tp));
+}
+.hero-art-day,
+.hero-glints,
+.hero-birds,
+.hero-day-extra,
+[data-day-extra] {
+  opacity: var(--tp);
+}
 .hero-layer-fx {
   top: 0;
   z-index: 1;
 }
-/* Daytime sun, light theme only. Centred at 72% / 36% of this 0.2 layer, behind the skyline. */
+/* Daytime sun. Opacity follows --tp so a drag passes through dusk. */
 .hero-sun {
-  display: none;
-}
-.light .hero-sun {
   display: block;
   position: absolute;
   left: 72%;
@@ -892,14 +989,12 @@ html.lenis body {
   height: 180px;
   translate: -50% -50%;
   border-radius: 50%;
-  background: radial-gradient(#FFF4D6 0, rgba(232, 197, 107, 0.55) 40%, transparent 70%);
+  background: radial-gradient(#fff4d6 0, rgba(232, 197, 107, 0.55) 40%, transparent 70%);
   pointer-events: none;
+  opacity: var(--tp);
 }
 /* Daytime glints: one third of the night starfield, clustered on the sun. */
 .hero-glints {
-  display: none;
-}
-.light .hero-glints {
   display: block;
   position: absolute;
   inset: 0;
@@ -939,9 +1034,6 @@ html.lenis body {
 }
 /* Flock above the skyline. Hidden when motion is reduced or effects are off. */
 .hero-birds {
-  display: none;
-}
-.light .hero-birds {
   display: block;
   position: absolute;
   inset: 0;
@@ -1034,13 +1126,14 @@ html[data-fx="off"] .hero-birds {
 .light .hero-layer-name .container-site {
   pointer-events: auto;
 }
-.light .hero-layer-name::before {
+.hero-layer-name::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
   background: radial-gradient(ellipse 520px 200px at 50% 64%, rgba(246, 245, 241, 0.85), transparent);
   pointer-events: none;
+  opacity: var(--tp);
 }
 .hero-layer-fg {
   z-index: 5;
@@ -1087,16 +1180,7 @@ html[data-fx="off"] .hero-birds {
   position: relative;
   background: linear-gradient(to bottom, var(--bg) 0, var(--bg) 45%, transparent);
 }
-/* Night silhouettes by default; day fills only in light. One is in flow at a time. */
-.hero-art-day {
-  display: none;
-}
-.light .hero-art-night {
-  display: none;
-}
-.light .hero-art-day {
-  display: block;
-}
+/* Day/night art stay stacked; see .hero-art-night / .hero-art-day above. */
 
 /*
  * Act 0 — hero entrance, CSS only. Mask reveal: the clip edge stays put while
@@ -1186,6 +1270,49 @@ html[data-fx="off"] .hero-birds {
   border-color: var(--accent);
   color: var(--accent);
   box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+/* ------------------------------------------------------------------ */
+/* Theme change: background and text crossfade with the switch.       */
+/* prefs.ts adds html.theme-anim for the duration of the flip.        */
+/* :where(*) keeps this from beating class rules on the switch/poster. */
+/* ------------------------------------------------------------------ */
+@media (prefers-reduced-motion: no-preference) {
+  html.theme-anim,
+  html.theme-anim :where(*) {
+    transition-property: background-color, color, border-color;
+    transition-duration: 260ms;
+    transition-timing-function: cubic-bezier(0.6, 0, 0.2, 1);
+  }
+
+  html.theme-anim .bg-poster-stars,
+  html.theme-anim .bg-poster-gradients {
+    transition-property: opacity, visibility;
+    transition-duration: 260ms, 0s;
+    transition-delay: 0s, 0s;
+    transition-timing-function: cubic-bezier(0.6, 0, 0.2, 1), linear;
+  }
+  html.light.theme-anim .bg-poster-stars,
+  html.light.theme-anim .bg-poster-gradients {
+    transition-delay: 0s, 260ms;
+  }
+
+  html.theme-anim .bg-poster-grid {
+    transition-property: opacity, visibility;
+    transition-duration: 260ms, 0s;
+    transition-delay: 0s, 260ms;
+    transition-timing-function: cubic-bezier(0.6, 0, 0.2, 1), linear;
+  }
+  html.light.theme-anim .bg-poster-grid {
+    transition-delay: 0s, 0s;
+  }
+
+  html.theme-anim .bg-live-layer {
+    transition-property: opacity;
+    transition-duration: 600ms;
+    transition-timing-function: ease-out;
+    transition-delay: 0s;
+  }
 }
 
 /* ------------------------------------------------------------------ */

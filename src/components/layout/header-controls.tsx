@@ -6,15 +6,14 @@ import { NAV_ITEMS } from "@/config";
 import { useFx } from "@/components/fx/FxProvider";
 import {
   MenuIcon,
-  MoonIcon,
   SparklesIcon,
   SparklesOffIcon,
-  SunIcon,
 } from "@/components/ui/icons";
+import { ThemeSwitch } from "@/components/ui/ThemeSwitch";
 import { Link, usePathname } from "@/i18n/navigation";
 import { rememberLocale } from "@/i18n/locale-cookie";
 import type { Locale } from "@/i18n/routing";
-import { setTheme, useTheme } from "@/lib/prefs";
+import { useTheme } from "@/lib/prefs";
 
 function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -108,20 +107,9 @@ export function LocaleSwitch() {
 export function ThemeToggle() {
   const t = useTranslations("nav");
   const theme = useTheme();
-  const next = theme === "dark" ? "light" : "dark";
-  const label = theme === "dark" ? t("themeToLight") : t("themeToDark");
+  const title = theme === "dark" ? t("themeToLight") : t("themeToDark");
 
-  return (
-    <button
-      type="button"
-      className="icon-btn"
-      aria-label={label}
-      title={label}
-      onClick={() => setTheme(next)}
-    >
-      {theme === "dark" ? <SunIcon /> : <MoonIcon />}
-    </button>
-  );
+  return <ThemeSwitch label={t("theme")} title={title} />;
 }
 
 /** "Effects off" toggle. Pressed = effects disabled (persisted as localStorage "fx-off"). */

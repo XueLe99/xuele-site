@@ -8,9 +8,35 @@ import { STORAGE, THEME_COLOR } from "@/config";
  * data-fx, written pre-paint by the no-flash script) is the source of truth;
  * localStorage only persists it. Components subscribe via useSyncExternalStore,
  * so the server render uses the defaults and hydration never mismatches.
+ *
+ * First visit (no stored theme) follows prefers-color-scheme in the no-flash
+ * script. An explicit choice is what gets written to localStorage.
  */
 
 export type Theme = "dark" | "light";
+
+/**
+ * Progress where color-mix(in oklab, #070a12, #f6f5f1 p) crosses relative
+ * luminance 0.18. Measured in Chrome (p = 0.5073, sRGB 116,118,121, L = 0.1805).
+ * Below this, foreground stays light-on-dark; at and above it, dark-on-light.
+ */
+export const INK_P = 0.5073;
+
+const INK_TRANSITION =
+  "--text 120ms ease, --muted 120ms ease, --primary 120ms ease, --accent 120ms ease, --on-primary 120ms ease";
+
+/** Inline transition that keeps the 120ms ink swap and optionally animates --tp. */
+export function themeTransition(tp: string | null) {
+  return tp ? `--tp ${tp}, ${INK_TRANSITION}` : INK_TRANSITION;
+}
+
+export function syncProgressInk(p: number, settled: boolean) {
+  const root = document.documentElement;
+  const onLight = p >= INK_P;
+  root.dataset.ink = onLight ? "on-light" : "on-dark";
+  if (settled) root.dataset.settled = onLight ? "light" : "dark";
+  else delete root.dataset.settled;
+}
 
 const EVENT = "prefs:change";
 
@@ -43,8 +69,15 @@ function readTheme(): Theme {
 
 function applyTheme(theme: Theme) {
   const root = document.documentElement;
+  /* Snap the progress variable without replaying its transition. The switch
+     animates --tp first and only then commits the class. */
+  root.style.transition = "none";
+  root.style.setProperty("--tp", theme === "light" ? "1" : "0");
   root.classList.toggle("light", theme === "light");
   root.classList.toggle("dark", theme === "dark");
+  syncProgressInk(theme === "light" ? 1 : 0, true);
+  void root.offsetWidth;
+  root.style.transition = "";
   document
     .querySelector('meta[name="theme-color"]')
     ?.setAttribute("content", THEME_COLOR[theme]);

@@ -78,7 +78,7 @@ export function BackgroundLive() {
   return (
     <div className="bg-live" data-starfield-slot data-tier={tier}>
       {tier === "warp" && Loaded && <LiveLayer Starfield={Loaded} still={still} />}
-      {tier === "clouds" && <DayClouds still={still} />}
+      {isHome && <DayClouds still={still} />}
     </div>
   );
 }

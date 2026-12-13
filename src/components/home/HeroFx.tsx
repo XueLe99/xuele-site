@@ -75,26 +75,47 @@ export function HeroFx() {
 
   if (!enabled) return null;
 
+  const nightCount = desktop ? 900 : 300;
+  const dayCount = desktop ? 450 : 150;
+
   return (
     <div ref={ref} className="hero-fx" aria-hidden="true" data-hero-fx>
       {active && (
         <>
-          <div className="hero-fx-canvas">
-            <Antigravity
-              colors={light ? [DAY_COLOR] : NIGHT_COLORS}
-              count={light ? (desktop ? 450 : 150) : desktop ? 900 : 300}
-              particleSize={0.7}
-              ringRadius={6}
-              magnetRadius={8}
-              opacity={light ? 0.35 : 0.7}
-              maxDevicePixelRatio={1.5}
-              clickBurst
-              intro={!seen}
-              onIntroEnd={() => setHeroIntro(false)}
-              interactive={desktop}
-            />
+          <div className="hero-fx-night">
+            <div className="hero-fx-canvas">
+              <Antigravity
+                colors={NIGHT_COLORS}
+                count={nightCount}
+                particleSize={0.7}
+                ringRadius={6}
+                magnetRadius={8}
+                opacity={0.7}
+                maxDevicePixelRatio={1.5}
+                clickBurst
+                intro={!seen && !light}
+                onIntroEnd={() => setHeroIntro(false)}
+                interactive={desktop}
+              />
+            </div>
+            <div className="hero-fx-vignette" />
           </div>
-          <div className="hero-fx-vignette" />
+          <div className="hero-fx-day" data-day-extra>
+            <div className="hero-fx-canvas">
+              <Antigravity
+                colors={[DAY_COLOR]}
+                count={dayCount}
+                particleSize={0.7}
+                ringRadius={6}
+                magnetRadius={8}
+                opacity={0.35}
+                maxDevicePixelRatio={1.5}
+                clickBurst={false}
+                intro={false}
+                interactive={desktop}
+              />
+            </div>
+          </div>
         </>
       )}
     </div>

@@ -57,7 +57,8 @@ export default async function LocaleLayout({
   return (
     <html
       lang={HTML_LANG[locale]}
-      // Dark is the default; the inline script swaps to "light" before paint.
+      // Dark is the no-JS default. The inline script applies the stored theme,
+      // or the system preference on a first visit, before paint.
       className={`dark ${fontVariables} antialiased`}
       suppressHydrationWarning
     >
