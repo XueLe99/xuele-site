@@ -5,9 +5,10 @@ import { POSTER_STARS, POSTER_TILE } from "./poster-stars";
  * Fixed layer behind all content.
  *
  * The static poster (CSS radial gradients + a tiled inline-SVG star pattern in
- * dark mode, a dot grid in light mode) is server-rendered and always stays in
- * the DOM. It is the permanent background for reduced-motion / effects-off /
- * save-data / light theme, and sits underneath the animated tiers, which
+ * dark mode; a dot grid plus a gold/cyan wash in light mode, no stars) is
+ * server-rendered and always stays in the DOM. It is the permanent background
+ * for reduced-motion / effects-off / save-data, and sits underneath the
+ * animated tiers, which
  * <BackgroundLive /> picks on the client and fades in above it — so there is
  * never a black block.
  *

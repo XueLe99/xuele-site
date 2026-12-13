@@ -87,21 +87,24 @@ The content schema lives in `src/content/schema.ts`; add entries to
 ## Background (starry sky)
 
 `<Background />` server-renders the static poster (CSS gradients + an inline-SVG
-star tile; a dot grid in light mode). `<BackgroundLive />` then picks a tier on
-the client and fades it in above the poster over 600ms — the poster always
+star tile in dark mode; a dot grid in light mode, with the gradients recolored
+gold `#E8C56B` and cyan `#0E6F78` at opacity 0.10 and the stars hidden).
+`<BackgroundLive />` then picks a tier on
+the client and fades the dark starfield in above the poster over 600ms — the poster always
 stays underneath, so there is never a black block.
 
-| Tier     | When                                                                   | What                                                                    |
-| -------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `poster` | SSR default; `saveData`, light theme, every page except home           | Static, no JS                                                           |
-| `warp`   | Homepage, dark theme                                                   | Canvas 2D (`StarfieldWarp.tsx`): 600 stars (250 <768px), dpr ≤ 1.5, rAF paused while hidden; reduced motion / effects off: one static frame |
+| Tier     | When                                                         | What                                                                                                                          |
+| -------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `poster` | SSR default; dark `saveData`; every page except home         | Static. Light keeps the dot grid and the gold/cyan wash; dark keeps gradients + stars                                        |
+| `clouds` | Homepage, light theme                                        | 3 CSS clouds, `#FFFFFF` at 70%, blur 24px, one 72s drift. Static with reduced motion / effects off. No starfield               |
+| `warp`   | Homepage, dark theme                                         | Canvas 2D (`StarfieldWarp.tsx`): 600 stars (250 <768px), dpr ≤ 1.5, rAF paused while hidden; reduced motion / effects off: one static frame |
 
 The tier is re-evaluated when the effects toggle, the theme or a media query
 changes (`data-tier` on `[data-starfield-slot]` shows the current one). The
 canvas is imported only after `load` + `requestIdleCallback`
-(`src/lib/after-load.ts`). Once it is on, the poster's stars and gradients step
-aside: the homepage base is a flat `#070A12` and only the section glows
-(effect 12) add colour.
+(`src/lib/after-load.ts`), and only for the warp tier. Once it is on, the poster's stars and gradients step
+aside: the dark homepage base is a flat `#070A12` and only the section glows
+(effect 12) add colour. Light mode never mounts the canvas.
 
 Every star has a depth in 0–1 and is projected from the screen centre. There
 is no idle drift, only twinkle (opacity 0.6 ↔ 1, 3–5s per star); the camera
@@ -179,22 +182,32 @@ ParallaxHero counter-translates it by `y = scroll × (1 − s)`, scrubbed from
 | ---------------------------- | ------- | --------------------------------------- |
 | Stars (canvas, by depth)     | 0 – 0.1 | —                                       |
 | Antigravity particle ring    | 0.2     | scrolls with the page                   |
-| Skyline `#1B2340`            | 0.25    | 0.125                                   |
-| Hills `#11151F`              | 0.45    | hidden                                  |
+| Daytime sun (light only, 180px) | 0.2  | scrolls with the page                   |
+| Skyline `#1B2340` / day `#D4CCBB` | 0.25 | 0.125                                |
+| Hills `#151B2C` / day `#E2DCCF` | 0.45   | hidden                                  |
 | Name block (WESTLY / 陈学礼 / role) | 0.6 | 0.3                                  |
-| Foreground `#070A12` + 1px rim light | 1 | 1                                     |
+| Foreground `#070A12` / day `#F6F5F1` + 1px rim light | 1 | 1                        |
 
-The foreground is filled with the page background and continues into
+The foreground is filled with the page background (`#070A12` at night,
+`#F6F5F1` by day, the same value as light `--bg`) and continues into
 `.hero-ground` (headline, tagline, chips, buttons), so the scene sinks into
 the page without a seam while the faster foreground climbs over the name.
-Dark theme only: the light theme hides the silhouettes.
+Light mode swaps in `*-day.svg` (fill only), a warm gold horizon, and the sun
+on the 0.2 layer. That same layer holds 200 sunlight glints (83 below 768px,
+one third of the night starfield), `#E8C56B` dots of 2–3px clustered on the sun,
+twinkling 0.15–0.6 over 3–6s and frozen when motion is reduced. A flock of four
+12px `#B9B09C` birds crosses above the skyline every 20s and is hidden when
+motion is reduced. Particles stay on in both themes: night uses the cyan/gold
+palette at 70% opacity (900 / 300); day uses `#9A6B12` at 35% opacity and half
+the count. Reduced motion and effects off leave the layers at rest and skip
+the WebGL particles, same as before.
 
 **Placeholder art** — `public/parallax/skyline.svg`, `hills.svg`,
-`foreground.svg` are generated placeholders (each < 30KB, 5120 wide,
-`preserveAspectRatio="xMidYMax slice"` so they always span the width). Replace
-them with the final art under the same names; keep the fills, and in
-`foreground.svg` keep a solid bottom edge plus the rim-light stroke along the
-top contour. Layer heights are in `globals.css` (`.hero-layer-*`).
+`foreground.svg` and the `-day.svg` fill variants are generated placeholders
+(each < 30KB, `preserveAspectRatio="xMidYMax slice"` so they always span the
+width). Replace them in pairs; keep the fills, and in `foreground.svg` keep a
+solid bottom edge plus the rim-light stroke along the top contour. Layer
+heights are in `globals.css` (`.hero-layer-*`).
 
 ### Section glows and warp (effect 12)
 
@@ -219,7 +232,8 @@ and 0.6 after it (blended during the WhoIAm transition).
 
 Reduced motion / effects off: the starfield is a static frame, no warp, no
 tweens; the glows switch instantly when a section's top passes mid-viewport.
-Dark theme only: the light theme hides the glows and keeps the dot grid.
+Light theme keeps the layer and recolors it: main glow `#E8C56B`, secondary
+`#0E6F78`, both at opacity 0.12. The starfield stays unmounted.
 
 ### Opening intro (effect 11)
 

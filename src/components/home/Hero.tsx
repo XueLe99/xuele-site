@@ -5,6 +5,7 @@ import { CopyEmailButton } from "@/components/ui/CopyEmailButton";
 import { ArrowDownIcon, DownloadIcon } from "@/components/ui/icons";
 import type { Locale } from "@/i18n/routing";
 import { Act } from "./Act";
+import { DAY_BIRDS, DAY_GLINTS } from "./day-sky";
 import { HeroFx } from "./HeroFx";
 
 /** Stagger index for the CSS-only entrance (globals.css, "Act 0"). */
@@ -47,16 +48,60 @@ export async function Hero({ locale }: { locale: Locale }) {
       <div className="hero-scene" data-hero-scene>
         <div className="hero-layer hero-layer-fx" data-parallax="0.2">
           <div className="hero-layer-inner" data-intro-layer>
+            {/* Daytime sun, light theme only. This is the 0.2 layer, behind the skyline. */}
+            <div className="hero-glints" aria-hidden="true">
+              {DAY_GLINTS.map((g, i) => (
+                <span
+                  key={i}
+                  className="hero-glint"
+                  style={
+                    {
+                      "--x": `${g.x}%`,
+                      "--y": `${g.y}%`,
+                      "--s": `${g.s}px`,
+                      "--dur": `${g.dur}s`,
+                      "--delay": `${g.delay}s`,
+                      "--o": g.o,
+                    } as CSSProperties
+                  }
+                />
+              ))}
+            </div>
+            <div className="hero-sun" aria-hidden="true" />
             <HeroFx />
           </div>
         </div>
         <div className="hero-layer hero-layer-skyline" data-parallax="0.25" data-parallax-mobile="0.125">
           {/* eslint-disable-next-line @next/next/no-img-element -- decorative SVG, no optimisation needed */}
-          <img src="/parallax/skyline.svg" alt="" data-intro-layer className="hero-art" />
+          <img src="/parallax/skyline.svg" alt="" data-intro-layer className="hero-art hero-art-night" />
+          {/* eslint-disable-next-line @next/next/no-img-element -- decorative SVG, no optimisation needed */}
+          <img src="/parallax/skyline-day.svg" alt="" data-intro-layer className="hero-art hero-art-day" />
         </div>
         <div className="hero-layer hero-layer-hills" data-parallax="0.45">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/parallax/hills.svg" alt="" data-intro-layer className="hero-art" />
+          <img src="/parallax/hills.svg" alt="" data-intro-layer className="hero-art hero-art-night" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/parallax/hills-day.svg" alt="" data-intro-layer className="hero-art hero-art-day" />
+        </div>
+        <div className="hero-birds" aria-hidden="true">
+          {DAY_BIRDS.map((bird) => (
+            <span
+              key={bird.delay}
+              className="hero-bird"
+              style={{ "--y": bird.y, "--delay": bird.delay, "--flap": bird.flap } as CSSProperties}
+            >
+              <svg className="hero-bird-v" width="12" height="12" viewBox="0 0 12 12">
+                <path
+                  d="M1 4.5 L6 8.5 L11 4.5"
+                  fill="none"
+                  stroke="#B9B09C"
+                  strokeWidth="1.25"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </span>
+          ))}
         </div>
 
         <div className="hero-layer hero-layer-name" data-parallax="0.6" data-parallax-mobile="0.3">
@@ -92,7 +137,9 @@ export async function Hero({ locale }: { locale: Locale }) {
 
         <div className="hero-layer hero-layer-fg" data-parallax="1" data-parallax-mobile="1">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/parallax/foreground.svg" alt="" data-intro-layer className="hero-art" />
+          <img src="/parallax/foreground.svg" alt="" data-intro-layer className="hero-art hero-art-night" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/parallax/foreground-day.svg" alt="" data-intro-layer className="hero-art hero-art-day" />
           <a
             href="#act-1"
             data-scroll-hint

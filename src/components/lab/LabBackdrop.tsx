@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useWebglFx } from "@/components/fx/useWebglFx";
+import { useTheme } from "@/lib/prefs";
 
 // React Bits GridScan (src/components/GridScan.tsx): its own chunk,
 // client-only, requested after window load + idle on the Lab page only.
@@ -22,14 +23,16 @@ const GridScan = dynamic(() => import("@/components/GridScan"), { ssr: false });
  */
 export function LabBackdrop() {
   const { enabled, desktop } = useWebglFx();
+  const light = useTheme() === "light";
   if (!enabled) return null;
 
   return (
     <div className="lab-fx" aria-hidden="true" data-lab-fx>
       <div className="lab-fx-canvas">
         <GridScan
-          linesColor="#2A3145"
-          scanColor="#6EE7F2"
+          linesColor={light ? "#D9D5CA" : "#2A3145"}
+          scanColor={light ? "#0E6F78" : "#6EE7F2"}
+          lightMode={light}
           cells={desktop ? 10 : 6}
           // Slow sweep: 6s across, 4s rest (component defaults are 2.4s / 1.6s).
           scanDuration={6}
