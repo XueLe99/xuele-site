@@ -90,12 +90,12 @@ export async function Hero({ locale }: { locale: Locale }) {
               className="hero-bird"
               style={{ "--y": bird.y, "--delay": bird.delay, "--flap": bird.flap } as CSSProperties}
             >
-              <svg className="hero-bird-v" width="12" height="12" viewBox="0 0 12 12">
+              <svg className="hero-bird-v" width="22" height="14" viewBox="0 0 22 14">
                 <path
-                  d="M1 4.5 L6 8.5 L11 4.5"
+                  d="M1.25 4.75 L11 10.25 L20.75 4.75"
                   fill="none"
-                  stroke="#B9B09C"
-                  strokeWidth="1.25"
+                  stroke="#5E574B"
+                  strokeWidth="1.5"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />

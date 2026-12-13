@@ -1,5 +1,5 @@
 /**
- * Daytime hero sky: sunlight glints and a small flock.
+ * Daytime hero sky: sunlight glints and two bird flocks.
  * Positions are deterministic so the server HTML and the client match.
  * Dark starfield counts (StarfieldWarp): 600 desktop, 250 below 768px.
  */
@@ -72,10 +72,24 @@ export function daylightGlints(): DayGlint[] {
 
 export const DAY_GLINTS = daylightGlints();
 
-/** Upper sky only, clear of the name. Same 20s pass, slight stagger. */
+/**
+ * Open sky only (14–22% of the hero), above the skyline and clear of the name.
+ *
+ * The fly cycle is 24s and the crossing itself is the first 14s
+ * (`hero-bird-fly`). Flock B is phased 12s ahead of flock A, so a new pass
+ * starts every 12s and the 14s crossings overlap.
+ * Delays inside a flock are a loose V: the lead is furthest along, the wings
+ * trail. Positive delays hold off the right edge (`animation-fill-mode`).
+ */
 export const DAY_BIRDS = [
-  { y: "14%", delay: "0s", flap: "0s" },
-  { y: "18%", delay: "-0.7s", flap: "-0.2s" },
-  { y: "22%", delay: "-1.5s", flap: "-0.45s" },
-  { y: "16%", delay: "-2.1s", flap: "-0.15s" },
+  // Flock A — five birds. Lead enters at t = 0, 24, 48…
+  { y: "18%", delay: "0s", flap: "0s" },
+  { y: "16%", delay: "0.55s", flap: "-0.2s" },
+  { y: "20%", delay: "0.7s", flap: "-0.35s" },
+  { y: "14%", delay: "1.15s", flap: "-0.5s" },
+  { y: "22%", delay: "1.35s", flap: "-0.15s" },
+  // Flock B — three birds, half a cycle later. Lead enters at t = 12, 36…
+  { y: "17%", delay: "-12s", flap: "-0.25s" },
+  { y: "15%", delay: "-11.4s", flap: "-0.45s" },
+  { y: "21%", delay: "-10.85s", flap: "-0.1s" },
 ] as const;

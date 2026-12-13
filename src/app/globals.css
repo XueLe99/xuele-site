@@ -1032,7 +1032,11 @@ html.lenis body {
     opacity: 0.6;
   }
 }
-/* Flock above the skyline. Hidden when motion is reduced or effects are off. */
+/* Flock above the skyline. The group opacity is --tp (with the day art), and
+   each bird is 75% of that, so a theme drag still fades them. Hidden when
+   motion is reduced or effects are off. A 24s cycle holds a 14s crossing
+   (0%–58.333%), then parks off-screen; flock B is 12s ahead, so a new pass
+   starts every 12s. */
 .hero-birds {
   display: block;
   position: absolute;
@@ -1045,8 +1049,9 @@ html.lenis body {
   position: absolute;
   top: var(--y);
   left: 0;
-  width: 12px;
-  height: 12px;
+  width: 22px;
+  height: 14px;
+  opacity: 0.75;
 }
 .hero-bird-v {
   display: block;
@@ -1055,8 +1060,10 @@ html.lenis body {
 }
 @media (prefers-reduced-motion: no-preference) {
   html:not([data-fx="off"]) .hero-bird {
-    animation: hero-bird-fly 20s linear infinite;
+    animation: hero-bird-fly 24s linear infinite;
     animation-delay: var(--delay);
+    /* Positive delays wait off the right edge instead of sitting at left: 0. */
+    animation-fill-mode: backwards;
   }
   html:not([data-fx="off"]) .hero-bird-v {
     animation: hero-bird-flap 0.7s ease-in-out infinite;
@@ -1072,17 +1079,21 @@ html[data-fx="off"] .hero-birds {
   display: none;
 }
 @keyframes hero-bird-fly {
+  /* 14s of the 24s cycle. 17.5% and 35% keep the old 30% / 60% bob. */
   0% {
     transform: translate3d(100vw, 0, 0);
   }
-  30% {
+  17.5% {
     transform: translate3d(62vw, -4px, 0);
   }
-  60% {
+  35% {
     transform: translate3d(28vw, 3px, 0);
   }
+  58.333% {
+    transform: translate3d(-26px, 0, 0);
+  }
   100% {
-    transform: translate3d(-16px, 0, 0);
+    transform: translate3d(-26px, 0, 0);
   }
 }
 @keyframes hero-bird-flap {
