@@ -1,7 +1,8 @@
 /**
  * Tiny shared store linking the scroll choreography (GSAP ScrollTrigger, see
- * motion/SectionBackdrop.tsx and components/home/HomeFx.tsx) to the warp
- * starfield (background/StarfieldWarp.tsx). Plain mutable object: written by
+ * motion/SectionBackdrop.tsx and components/home/HomeFx.tsx) to the homepage
+ * sky: the night warp starfield (background/StarfieldWarp.tsx) and the day
+ * cloud warp (background/DayWarp.tsx). Plain mutable object: written by
  * ScrollTrigger, read once per rendered frame — no React re-renders.
  */
 export const sky = {
@@ -9,13 +10,13 @@ export const sky = {
   z: 0,
   /** Warp intensity 0 → 1 → 0 across a transition (peaks at peak speed). */
   warp: 0,
-  /** Glow colour of the section being warped into (stars mix 30% of it at warp 1). */
+  /** Glow colour of the section being warped into (night stars mix 30% at warp 1; day motes and clouds mix 20%). */
   tint: "#FFFFFF",
-  /** Starfield opacity outside the warp dip: 1 over the hero, 0.6 after it. */
+  /** Night starfield opacity outside the warp dip: 1 over the hero, 0.6 after it. */
   base: 1,
-  /** Act 4: 1 while the lab preview is on screen (stars at 40%). */
+  /** Act 4: 1 while the lab preview is on screen (night stars at 40%; day sky overcast). */
   dim: 0,
-  /** Act 5 progress 0→1: stars drift toward `[data-contact-target]`. */
+  /** Act 5 progress 0→1 toward `[data-contact-target]` (night stars drift; day motes ease into a 120px radius). */
   gather: 0,
   /**
    * 1 while the hero particle layer (Antigravity) is on screen: the nearest
