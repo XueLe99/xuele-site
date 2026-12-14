@@ -122,12 +122,14 @@ The day sky (`DayWarp.tsx`) reads that same camera:
   twinkling 0.15 ↔ 0.6 on the same 3–5s rhythm. During a warp they stretch into
   streaks of at most 12px. Nearest motes step aside under the hero particles,
   and hero scroll lifts them by up to 0.1×, nearer ones more.
-- **Clouds** — 40 (20 below 768px), main circle 60–240px by depth, plus 2–3
-  side circles at 0.6–0.75× offset sideways (±35%) and upward (10–20%). Each
-  circle is a radial gradient, white at 0.85 through 45% of the radius and
-  transparent at 70%. A `#E8E2D4` shadow at 0.25 sits 8% lower and is the only
-  layer blurred by 12px. Near clouds leave the white circles sharp; far clouds
-  blur those circles by 2px. The shape is painted once per cloud and blitted.
+- **Clouds** — 40 (20 below 768px), main circle 60–240px by depth on top.
+  Two side circles sit 10–25% of that height lower, one offset 40–60% of the
+  diameter (size 0.55–0.7×) and the other 30–50% (size 0.65–0.8×). A base
+  ellipse 1.8× wide and 0.5× tall fills the dips. The finished cloud is about
+  2.2–2.5× as wide as it is tall. Each blob is white at 0.85 through 45% of
+  its radius and transparent at 70%. A `#E8E2D4` shadow at 0.25 sits 8% lower
+  and is the only layer blurred by 12px. Near clouds leave the white sharp;
+  far clouds blur it by 2px. The shape is painted once per cloud and blitted.
   Clouds over the text column (container x 0–860px) draw at 0.6× opacity.
   At rest they drift slowly. During a warp the near clouds scale up, fade and
   leave through the screen edges. A little hero parallax (0.04×) rides along.

@@ -12,8 +12,9 @@ import { sky, subscribeSky } from "@/lib/sky-store";
  *
  * Motes are gold dust (200, 80 below 768px), #E8C56B, 2–3px, twinkling
  * 0.15–0.6 on the starfield's 3–5s rhythm. While sky.warp is up they stretch
- * into streaks of at most 12px. Clouds (40, 20 below 768px) are clusters of
- * 3–4 soft circles, 60–240px by depth, and only drift at rest; during a warp
+ * into streaks of at most 12px. Clouds (40, 20 below 768px) are cumulus
+ * puffs, 60–240px by depth, about 2.2–2.5× as wide as they are tall, and
+ * only drift at rest; during a warp
  * the near ones scale up, fade and leave through the edges. A flock of 3–5 birds
  * crosses on each section transition (scrolling down → they fly upward) and
  * is absent otherwise. The contact transition sends that flock to
@@ -39,7 +40,7 @@ interface Mote {
   gatherDist: number;
 }
 
-/** Side puff, fractions of the main diameter. Seeded once per cloud. */
+/** Side puff. x/y are fractions of the main diameter; y is downward. s is a fraction of the main diameter. */
 interface Lobe {
   x: number;
   y: number;
@@ -67,6 +68,8 @@ interface Cloud {
   vy: number;
   phase: number;
   lobes: Lobe[];
+  /** Finished cloud is this many times as wide as it is tall (2.2–2.5). */
+  aspect: number;
   sprite: CloudSprite | null;
   spriteFar: CloudSprite | null;
   /** Diameter the cached sprites were painted for. */
@@ -130,25 +133,28 @@ const FAR_DEPTH = 0.5;
 const TEXT_COLUMN = 860;
 const COLUMN_ALPHA = 0.6;
 
-/** 2 or 3 side puffs: 0.6–0.75×, sideways within ±35%, upward 10–20%. */
+/**
+ * Two side puffs under the main circle. One side sits 40–60% of the diameter
+ * out and is 0.55–0.7×; the other sits 30–50% out and is 0.65–0.8×. Both drop
+ * 10–25% of the main height so the top stays round.
+ */
 function makeLobes(rand: () => number): Lobe[] {
-  const count = rand() < 0.5 ? 2 : 3;
-  const lobes: Lobe[] = [];
-  for (let i = 0; i < count; i++) {
-    const side = i === 2 ? (rand() < 0.5 ? -1 : 1) : i === 0 ? -1 : 1;
-    lobes.push({
-      x: side * (0.22 + rand() * 0.13),
-      y: -(0.1 + rand() * 0.1),
-      s: 0.6 + rand() * 0.15,
-    });
-  }
-  return lobes;
+  const wideOnLeft = rand() < 0.5;
+  const wide = { offset: 0.4 + rand() * 0.2, s: 0.55 + rand() * 0.15, y: 0.1 + rand() * 0.15 };
+  const narrow = { offset: 0.3 + rand() * 0.2, s: 0.65 + rand() * 0.15, y: 0.1 + rand() * 0.15 };
+  const left = wideOnLeft ? wide : narrow;
+  const right = wideOnLeft ? narrow : wide;
+  return [
+    { x: -left.offset, y: left.y, s: left.s },
+    { x: right.offset, y: right.y, s: right.s },
+  ];
 }
 
 interface Puff {
   x: number;
   y: number;
-  r: number;
+  rx: number;
+  ry: number;
 }
 
 /**
@@ -160,26 +166,59 @@ interface Puff {
  * overcast) is rgba(255,255,255,.85) from 0% through 45%, transparent at 70%.
  * The shadow is stored a little stronger so that same blit leaves it at 0.25.
  */
-function renderCloudSprite(lobes: Lobe[], diameter: number, dpr: number, far: boolean): CloudSprite {
+function renderCloudSprite(
+  lobes: Lobe[],
+  diameter: number,
+  dpr: number,
+  far: boolean,
+  aspect: number,
+): CloudSprite {
   const radius = diameter / 2;
-  const puffs: Puff[] = [{ x: 0, y: 0, r: radius }];
+  const circles: Puff[] = [{ x: 0, y: 0, rx: radius, ry: radius }];
   for (const lobe of lobes) {
-    puffs.push({ x: lobe.x * diameter, y: lobe.y * diameter, r: lobe.s * radius });
+    circles.push({
+      x: lobe.x * diameter,
+      y: lobe.y * diameter,
+      rx: lobe.s * radius,
+      ry: lobe.s * radius,
+    });
+  }
+  // Flat base: 1.8× wide, 0.5× tall, bottom aligned with the lowest puff so the dips fill in.
+  let baseLine = radius;
+  for (const puff of circles) baseLine = Math.max(baseLine, puff.y + puff.ry);
+  const ellipse: Puff = {
+    x: 0,
+    y: baseLine - diameter * 0.25,
+    rx: diameter * 0.9,
+    ry: diameter * 0.25,
+  };
+  const parts = [...circles, ellipse];
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const puff of parts) {
+    minX = Math.min(minX, puff.x - puff.rx);
+    maxX = Math.max(maxX, puff.x + puff.rx);
+    minY = Math.min(minY, puff.y - puff.ry);
+    maxY = Math.max(maxY, puff.y + puff.ry);
+  }
+  const ratio = (maxX - minX) / Math.max(1, maxY - minY);
+  const scaleX = aspect / ratio;
+  for (const puff of parts) {
+    puff.x *= scaleX;
+    puff.rx *= scaleX;
   }
   const drop = diameter * 0.08;
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  const grow = (x: number, y: number, r: number) => {
-    minX = Math.min(minX, x - r);
-    minY = Math.min(minY, y - r);
-    maxX = Math.max(maxX, x + r);
-    maxY = Math.max(maxY, y + r);
-  };
-  for (const puff of puffs) {
-    grow(puff.x, puff.y, puff.r);
-    grow(puff.x, puff.y + drop, puff.r);
+  minX = Infinity;
+  maxX = -Infinity;
+  minY = Infinity;
+  maxY = -Infinity;
+  for (const puff of parts) {
+    minX = Math.min(minX, puff.x - puff.rx);
+    maxX = Math.max(maxX, puff.x + puff.rx);
+    minY = Math.min(minY, puff.y - puff.ry);
+    maxY = Math.max(maxY, puff.y + puff.ry + drop);
   }
   const pad = 48;
   const cssW = Math.ceil(maxX - minX + pad * 2);
@@ -197,31 +236,35 @@ function renderCloudSprite(lobes: Lobe[], diameter: number, dpr: number, far: bo
     return { canvas, g };
   };
 
-  const paintWhite = (g: CanvasRenderingContext2D) => {
-    g.filter = "none";
-    for (const puff of puffs) {
-      const cx = ax + puff.x;
-      const cy = ay + puff.y;
-      const fill = g.createRadialGradient(cx, cy, 0, cx, cy, puff.r);
+  const paintBlob = (g: CanvasRenderingContext2D, puff: Puff, dy: number, solid: string | null) => {
+    g.save();
+    g.translate(ax + puff.x, ay + puff.y + dy);
+    g.scale(puff.rx, puff.ry);
+    if (solid) {
+      g.fillStyle = solid;
+    } else {
+      const fill = g.createRadialGradient(0, 0, 0, 0, 0, 1);
       fill.addColorStop(0, "rgba(255,255,255,1)");
       fill.addColorStop(0.45, "rgba(255,255,255,1)");
       fill.addColorStop(0.7, "rgba(255,255,255,0)");
       fill.addColorStop(1, "rgba(255,255,255,0)");
       g.fillStyle = fill;
-      g.beginPath();
-      g.arc(cx, cy, puff.r, 0, Math.PI * 2);
-      g.fill();
     }
+    g.beginPath();
+    g.arc(0, 0, 1, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+  };
+
+  const paintWhite = (g: CanvasRenderingContext2D) => {
+    g.filter = "none";
+    for (const puff of parts) paintBlob(g, puff, 0, null);
   };
 
   const shadow = make();
   shadow.g.filter = "none";
-  shadow.g.fillStyle = `rgba(232,226,212,${0.25 / CLOUD_REST_ALPHA})`;
-  for (const puff of puffs) {
-    shadow.g.beginPath();
-    shadow.g.arc(ax + puff.x, ay + puff.y + drop, puff.r, 0, Math.PI * 2);
-    shadow.g.fill();
-  }
+  const shadowInk = `rgba(232,226,212,${0.25 / CLOUD_REST_ALPHA})`;
+  for (const puff of parts) paintBlob(shadow.g, puff, drop, shadowInk);
   const shadowSoft = make();
   shadowSoft.g.filter = `blur(${SHADOW_BLUR}px)`;
   shadowSoft.g.drawImage(shadow.canvas, 0, 0, cssW, cssH);
@@ -296,6 +339,7 @@ function makeClouds(count: number): Cloud[] {
       vy: (rand() * 2 - 1) * 3,
       phase: rand() * Math.PI * 2,
       lobes: makeLobes(rand),
+      aspect: 2.2 + rand() * 0.3,
       sprite: null,
       spriteFar: null,
       builtFor: 0,
@@ -513,7 +557,7 @@ export default function DayWarp({ onReady, still }: StarfieldProps) {
         let sx = cx + (c.x / c.d) * radius + c.ox;
         let sy = cy + (c.y / c.d) * radius + c.oy;
         const display = (60 + nearness * 180) * scale;
-        const reach = display * 0.72;
+        const reach = display * 1.25;
 
         // Wrap the resting drift only. Hero parallax is applied after, so a
         // scroll through the hero does not get baked into the cloud's offset.
@@ -547,9 +591,9 @@ export default function DayWarp({ onReady, still }: StarfieldProps) {
         }
         const far = depthT >= FAR_DEPTH;
         if (far) {
-          if (!c.spriteFar) c.spriteFar = renderCloudSprite(c.lobes, built, dpr, true);
+          if (!c.spriteFar) c.spriteFar = renderCloudSprite(c.lobes, built, dpr, true, c.aspect);
         } else if (!c.sprite) {
-          c.sprite = renderCloudSprite(c.lobes, built, dpr, false);
+          c.sprite = renderCloudSprite(c.lobes, built, dpr, false, c.aspect);
         }
         const sprite = far ? c.spriteFar : c.sprite;
         if (!sprite) continue;
