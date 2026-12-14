@@ -122,10 +122,14 @@ The day sky (`DayWarp.tsx`) reads that same camera:
   twinkling 0.15 ↔ 0.6 on the same 3–5s rhythm. During a warp they stretch into
   streaks of at most 12px. Nearest motes step aside under the hero particles,
   and hero scroll lifts them by up to 0.1×, nearer ones more.
-- **Clouds** — 40 (20 below 768px), 60–240px by depth, white radial gradient
-  at opacity 0.55–0.8 with a `#E8E2D4` shadow on the bottom edge. At rest they
-  drift slowly. During a warp the near clouds scale up, fade and leave through
-  the screen edges. A little hero parallax (0.04×) rides along.
+- **Clouds** — 40 (20 below 768px), main circle 60–240px by depth, plus 2–3
+  side circles at 0.6–0.75× offset sideways (±35%) and upward (10–20%). Each
+  circle is a radial gradient, white at 0.75 fading out by 70% of the radius.
+  A `#E8E2D4` shadow at 0.25 sits 8% lower, blurred 12px; far clouds get
+  another 2px of blur. The shape is painted once per cloud and blitted.
+  Clouds over the text column (container x 0–860px) draw at 0.6× opacity.
+  At rest they drift slowly. During a warp the near clouds scale up, fade and
+  leave through the screen edges. A little hero parallax (0.04×) rides along.
 - **Birds** — on each section transition a flock of 3–5 crosses from one side
   (22px, 1.5px `#5E574B` stroke, opacity 0.75, wing flap 0.7s). Scrolling down
   sends them upward. They are not shown otherwise. The hero's own flocks are

@@ -12,9 +12,9 @@ import { sky, subscribeSky } from "@/lib/sky-store";
  *
  * Motes are gold dust (200, 80 below 768px), #E8C56B, 2–3px, twinkling
  * 0.15–0.6 on the starfield's 3–5s rhythm. While sky.warp is up they stretch
- * into streaks of at most 12px. Clouds (40, 20 below 768px) are soft white
- * discs, 60–240px by depth, and only drift at rest; during a warp the near
- * ones scale up, fade and leave through the edges. A flock of 3–5 birds
+ * into streaks of at most 12px. Clouds (40, 20 below 768px) are clusters of
+ * 3–4 soft circles, 60–240px by depth, and only drift at rest; during a warp
+ * the near ones scale up, fade and leave through the edges. A flock of 3–5 birds
  * crosses on each section transition (scrolling down → they fly upward) and
  * is absent otherwise. The contact transition sends that flock to
  * `[data-contact-target]`, fading out as it arrives.
@@ -39,6 +39,24 @@ interface Mote {
   gatherDist: number;
 }
 
+/** Side puff, fractions of the main diameter. Seeded once per cloud. */
+interface Lobe {
+  x: number;
+  y: number;
+  s: number;
+}
+
+interface CloudSprite {
+  canvas: HTMLCanvasElement;
+  /** Main-circle centre inside the sprite, CSS px. */
+  ax: number;
+  ay: number;
+  cssW: number;
+  cssH: number;
+  diameter: number;
+  dpr: number;
+}
+
 interface Cloud {
   x: number;
   y: number;
@@ -48,7 +66,12 @@ interface Cloud {
   vx: number;
   vy: number;
   phase: number;
-  alpha: number;
+  lobes: Lobe[];
+  sprite: CloudSprite | null;
+  spriteFar: CloudSprite | null;
+  /** Diameter the cached sprites were painted for. */
+  builtFor: number;
+  builtDpr: number;
 }
 
 interface Bird {
@@ -82,8 +105,6 @@ const GATHER_RADIUS = 120;
 const GATHER_TAU = 1.2 / 3.91;
 const NARROW = "(max-width: 767.98px)";
 const MOTE = [0xe8, 0xc5, 0x6b] as const;
-const WHITE = [255, 255, 255] as const;
-const SHADOW = [0xe8, 0xe2, 0xd4] as const;
 const CONTACT_TINT = (SECTION_LOOKS.find((s) => s.id === "act-5")?.color ?? "#A78BFA").toLowerCase();
 
 type Rgb = [number, number, number];
@@ -100,7 +121,120 @@ const mixRgb = (a: readonly [number, number, number], b: Rgb, t: number): Rgb =>
   Math.round(a[2] + (b[2] - a[2]) * t),
 ];
 
-const rgba = (rgb: Rgb, a: number) => `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a})`;
+const CLOUD_REST_ALPHA = 0.75;
+const CLOUD_OVERCAST_ALPHA = 0.9;
+const SHADOW_BLUR = 12;
+const FAR_BLUR = 2;
+/** Depth past this draws the extra-soft sprite. */
+const FAR_DEPTH = 0.5;
+const TEXT_COLUMN = 860;
+const COLUMN_ALPHA = 0.6;
+
+/** 2 or 3 side puffs: 0.6–0.75×, sideways within ±35%, upward 10–20%. */
+function makeLobes(rand: () => number): Lobe[] {
+  const count = rand() < 0.5 ? 2 : 3;
+  const lobes: Lobe[] = [];
+  for (let i = 0; i < count; i++) {
+    const side = i === 2 ? (rand() < 0.5 ? -1 : 1) : i === 0 ? -1 : 1;
+    lobes.push({
+      x: side * (0.22 + rand() * 0.13),
+      y: -(0.1 + rand() * 0.1),
+      s: 0.6 + rand() * 0.15,
+    });
+  }
+  return lobes;
+}
+
+interface Puff {
+  x: number;
+  y: number;
+  r: number;
+}
+
+/**
+ * One cloud, painted once: shadow blurred by 12px, then the white puffs.
+ * Far clouds are that sprite blurred another 2px. ctx.filter runs here only,
+ * never on the frame loop. The gradient is full-strength; the frame multiplies
+ * by 0.75 (0.9 while overcast), which is rgba(255,255,255,.75) → 0 at 70%.
+ */
+function renderCloudSprite(lobes: Lobe[], diameter: number, dpr: number, far: boolean): CloudSprite {
+  const radius = diameter / 2;
+  const puffs: Puff[] = [{ x: 0, y: 0, r: radius }];
+  for (const lobe of lobes) {
+    puffs.push({ x: lobe.x * diameter, y: lobe.y * diameter, r: lobe.s * radius });
+  }
+  const drop = diameter * 0.08;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  const grow = (x: number, y: number, r: number) => {
+    minX = Math.min(minX, x - r);
+    minY = Math.min(minY, y - r);
+    maxX = Math.max(maxX, x + r);
+    maxY = Math.max(maxY, y + r);
+  };
+  for (const puff of puffs) {
+    grow(puff.x, puff.y, puff.r);
+    grow(puff.x, puff.y + drop, puff.r);
+  }
+  const pad = 48;
+  const cssW = Math.ceil(maxX - minX + pad * 2);
+  const cssH = Math.ceil(maxY - minY + pad * 2);
+  const ax = pad - minX;
+  const ay = pad - minY;
+
+  const make = () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.ceil(cssW * dpr));
+    canvas.height = Math.max(1, Math.ceil(cssH * dpr));
+    const g = canvas.getContext("2d");
+    if (!g) throw new Error("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { canvas, g };
+  };
+
+  const shadow = make();
+  shadow.g.fillStyle = "rgba(232,226,212,0.25)";
+  for (const puff of puffs) {
+    shadow.g.beginPath();
+    shadow.g.arc(ax + puff.x, ay + puff.y + drop, puff.r, 0, Math.PI * 2);
+    shadow.g.fill();
+  }
+
+  const body = make();
+  body.g.filter = `blur(${SHADOW_BLUR}px)`;
+  body.g.drawImage(shadow.canvas, 0, 0, cssW, cssH);
+  body.g.filter = "none";
+  for (const puff of puffs) {
+    const cx = ax + puff.x;
+    const cy = ay + puff.y;
+    const fill = body.g.createRadialGradient(cx, cy, 0, cx, cy, puff.r);
+    fill.addColorStop(0, "rgba(255,255,255,1)");
+    fill.addColorStop(0.7, "rgba(255,255,255,0)");
+    fill.addColorStop(1, "rgba(255,255,255,0)");
+    body.g.fillStyle = fill;
+    body.g.beginPath();
+    body.g.arc(cx, cy, puff.r, 0, Math.PI * 2);
+    body.g.fill();
+  }
+
+  let canvas = body.canvas;
+  if (far) {
+    const soft = make();
+    soft.g.filter = `blur(${FAR_BLUR}px)`;
+    soft.g.drawImage(body.canvas, 0, 0, cssW, cssH);
+    soft.g.filter = "none";
+    canvas = soft.canvas;
+  }
+
+  return { canvas, ax, ay, cssW, cssH, diameter, dpr };
+}
+
+function snapDiameter(px: number) {
+  const step = 24;
+  return Math.max(step, Math.min(360, Math.round(px / step) * step));
+}
 
 function spawnMote(m: Mote, rand: () => number) {
   m.x = (rand() * 2 - 1) * m.d;
@@ -146,7 +280,11 @@ function makeClouds(count: number): Cloud[] {
       vx: (rand() < 0.5 ? -1 : 1) * (8 + rand() * 10),
       vy: (rand() * 2 - 1) * 3,
       phase: rand() * Math.PI * 2,
-      alpha: 0.55 + rand() * 0.25,
+      lobes: makeLobes(rand),
+      sprite: null,
+      spriteFar: null,
+      builtFor: 0,
+      builtDpr: 0,
     };
     placeCloud(c, rand);
     return c;
@@ -226,8 +364,11 @@ export default function DayWarp({ onReady, still }: StarfieldProps) {
     };
 
     let narrow = window.matchMedia(NARROW).matches;
+    let dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     let motes = makeMotes(narrow ? 80 : 200);
     let clouds = makeClouds(narrow ? 20 : 40);
+    const tintScratch = document.createElement("canvas");
+    const tintCtx = tintScratch.getContext("2d");
     let width = 0;
     let height = 0;
     let time = 0;
@@ -244,7 +385,7 @@ export default function DayWarp({ onReady, still }: StarfieldProps) {
     let target: Element | null = null;
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
       if (w === width && Math.abs(h - height) < 120) return false;
@@ -317,8 +458,6 @@ export default function DayWarp({ onReady, still }: StarfieldProps) {
 
       const tint = hexToRgb(sky.tint);
       const mix = TINT_MIX * sky.warp;
-      const white = mixRgb(WHITE, tint, mix);
-      const shadow = mixRgb(SHADOW, tint, mix);
       const moteRgb = mixRgb(MOTE, tint, mix);
       const moteColor = `rgb(${moteRgb[0]} ${moteRgb[1]} ${moteRgb[2]})`;
       const dimFactor = 1 - 0.7 * dimShown;
@@ -333,6 +472,17 @@ export default function DayWarp({ onReady, still }: StarfieldProps) {
 
       ctx.clearRect(0, 0, width, height);
 
+      // Content column: x 0–860px of `.container-site`. Clouds in that band
+      // are quieter so they don't sit under the words.
+      const column = document.querySelector("#main .container-site");
+      let columnLeft = (width - Math.min(1152, width)) / 2;
+      let columnRight = columnLeft + Math.min(TEXT_COLUMN, Math.min(1152, width));
+      if (column) {
+        const box = column.getBoundingClientRect();
+        columnLeft = box.left;
+        columnRight = box.left + Math.min(TEXT_COLUMN, box.width);
+      }
+
       // Far clouds first so nearer ones pass in front.
       const order = clouds.slice().sort((a, b) => b.d - a.d);
       for (const c of order) {
@@ -341,18 +491,19 @@ export default function DayWarp({ onReady, still }: StarfieldProps) {
         const pass = (still ? 0 : sky.warp) * nearness;
         const scale = 1 + pass * 1.85;
         const fade = 1 - Math.min(0.94, pass * 1.05);
-        const alpha = (c.alpha + (0.9 - c.alpha) * dimShown) * fade;
+        const overcast = CLOUD_REST_ALPHA + (CLOUD_OVERCAST_ALPHA - CLOUD_REST_ALPHA) * dimShown;
+        let alpha = overcast * fade;
         if (alpha < 0.03) continue;
 
         let sx = cx + (c.x / c.d) * radius + c.ox;
         let sy = cy + (c.y / c.d) * radius + c.oy;
-        const hw = ((60 + nearness * 180) * scale) / 2;
-        const hh = hw * 0.46;
+        const display = (60 + nearness * 180) * scale;
+        const reach = display * 0.72;
 
         // Wrap the resting drift only. Hero parallax is applied after, so a
         // scroll through the hero does not get baked into the cloud's offset.
         if (sky.warp < 0.08) {
-          const pad = hw + 24;
+          const pad = reach + 24;
           if (sx < -pad) {
             c.ox += width + pad * 2;
             sx += width + pad * 2;
@@ -369,28 +520,50 @@ export default function DayWarp({ onReady, still }: StarfieldProps) {
           }
         }
         if (lift) sy -= sky.heroScroll * 0.04 * nearness;
-        if (sx < -hw * 2 || sx > width + hw * 2 || sy < -hh * 2 || sy > height + hh * 2) continue;
+        if (sx < -reach * 2 || sx > width + reach * 2 || sy < -reach * 2 || sy > height + reach * 2) continue;
+        if (sx + reach > columnLeft && sx - reach < columnRight) alpha *= COLUMN_ALPHA;
+
+        const built = snapDiameter(display);
+        if (c.builtFor !== built || c.builtDpr !== dpr) {
+          c.sprite = null;
+          c.spriteFar = null;
+          c.builtFor = built;
+          c.builtDpr = dpr;
+        }
+        const far = depthT >= FAR_DEPTH;
+        if (far) {
+          if (!c.spriteFar) c.spriteFar = renderCloudSprite(c.lobes, built, dpr, true);
+        } else if (!c.sprite) {
+          c.sprite = renderCloudSprite(c.lobes, built, dpr, false);
+        }
+        const sprite = far ? c.spriteFar : c.sprite;
+        if (!sprite) continue;
+        const drawScale = display / sprite.diameter;
+        const dw = sprite.cssW * drawScale;
+        const dh = sprite.cssH * drawScale;
+        const dx = sx - sprite.ax * drawScale;
+        const dy = sy - sprite.ay * drawScale;
 
         ctx.save();
-        ctx.translate(sx, sy + hh * 0.42);
-        ctx.scale(hw * 0.96, hh * 0.55);
-        ctx.fillStyle = rgba(shadow, alpha * 0.42);
-        ctx.beginPath();
-        ctx.arc(0, 0, 1, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-
-        ctx.save();
-        ctx.translate(sx, sy);
-        ctx.scale(hw, hh);
-        const g = ctx.createRadialGradient(0, -0.18, 0.06, 0, 0.04, 1);
-        g.addColorStop(0, rgba(white, alpha));
-        g.addColorStop(0.58, rgba(white, alpha * 0.75));
-        g.addColorStop(1, rgba(white, 0));
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(0, 0, 1, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.globalAlpha = alpha;
+        if (mix > 0.02 && tintCtx) {
+          const sw = sprite.canvas.width;
+          const sh = sprite.canvas.height;
+          if (tintScratch.width < sw || tintScratch.height < sh) {
+            tintScratch.width = Math.max(tintScratch.width, sw);
+            tintScratch.height = Math.max(tintScratch.height, sh);
+          }
+          tintCtx.setTransform(1, 0, 0, 1, 0, 0);
+          tintCtx.clearRect(0, 0, sw, sh);
+          tintCtx.drawImage(sprite.canvas, 0, 0);
+          tintCtx.globalCompositeOperation = "source-atop";
+          tintCtx.fillStyle = `rgba(${tint[0]},${tint[1]},${tint[2]},${mix})`;
+          tintCtx.fillRect(0, 0, sw, sh);
+          tintCtx.globalCompositeOperation = "source-over";
+          ctx.drawImage(tintScratch, 0, 0, sw, sh, dx, dy, dw, dh);
+        } else {
+          ctx.drawImage(sprite.canvas, dx, dy, dw, dh);
+        }
         ctx.restore();
       }
 
