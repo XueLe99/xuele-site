@@ -121,7 +121,7 @@ const mixRgb = (a: readonly [number, number, number], b: Rgb, t: number): Rgb =>
   Math.round(a[2] + (b[2] - a[2]) * t),
 ];
 
-const CLOUD_REST_ALPHA = 0.75;
+const CLOUD_REST_ALPHA = 0.85;
 const CLOUD_OVERCAST_ALPHA = 0.9;
 const SHADOW_BLUR = 12;
 const FAR_BLUR = 2;
@@ -152,10 +152,13 @@ interface Puff {
 }
 
 /**
- * One cloud, painted once: shadow blurred by 12px, then the white puffs.
- * Far clouds are that sprite blurred another 2px. ctx.filter runs here only,
- * never on the frame loop. The gradient is full-strength; the frame multiplies
- * by 0.75 (0.9 while overcast), which is rgba(255,255,255,.75) → 0 at 70%.
+ * One cloud, painted once. The #E8E2D4 shadow is the only layer blurred by
+ * 12px. White circles are sharp (far clouds: those circles alone get 2px).
+ * ctx.filter runs here only, never on the frame loop.
+ *
+ * White stops are stored at full coverage. Blitting at 0.85 (0.9 while
+ * overcast) is rgba(255,255,255,.85) from 0% through 45%, transparent at 70%.
+ * The shadow is stored a little stronger so that same blit leaves it at 0.25.
  */
 function renderCloudSprite(lobes: Lobe[], diameter: number, dpr: number, far: boolean): CloudSprite {
   const radius = diameter / 2;
@@ -194,41 +197,53 @@ function renderCloudSprite(lobes: Lobe[], diameter: number, dpr: number, far: bo
     return { canvas, g };
   };
 
+  const paintWhite = (g: CanvasRenderingContext2D) => {
+    g.filter = "none";
+    for (const puff of puffs) {
+      const cx = ax + puff.x;
+      const cy = ay + puff.y;
+      const fill = g.createRadialGradient(cx, cy, 0, cx, cy, puff.r);
+      fill.addColorStop(0, "rgba(255,255,255,1)");
+      fill.addColorStop(0.45, "rgba(255,255,255,1)");
+      fill.addColorStop(0.7, "rgba(255,255,255,0)");
+      fill.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = fill;
+      g.beginPath();
+      g.arc(cx, cy, puff.r, 0, Math.PI * 2);
+      g.fill();
+    }
+  };
+
   const shadow = make();
-  shadow.g.fillStyle = "rgba(232,226,212,0.25)";
+  shadow.g.filter = "none";
+  shadow.g.fillStyle = `rgba(232,226,212,${0.25 / CLOUD_REST_ALPHA})`;
   for (const puff of puffs) {
     shadow.g.beginPath();
     shadow.g.arc(ax + puff.x, ay + puff.y + drop, puff.r, 0, Math.PI * 2);
     shadow.g.fill();
   }
+  const shadowSoft = make();
+  shadowSoft.g.filter = `blur(${SHADOW_BLUR}px)`;
+  shadowSoft.g.drawImage(shadow.canvas, 0, 0, cssW, cssH);
+  shadowSoft.g.filter = "none";
 
-  const body = make();
-  body.g.filter = `blur(${SHADOW_BLUR}px)`;
-  body.g.drawImage(shadow.canvas, 0, 0, cssW, cssH);
-  body.g.filter = "none";
-  for (const puff of puffs) {
-    const cx = ax + puff.x;
-    const cy = ay + puff.y;
-    const fill = body.g.createRadialGradient(cx, cy, 0, cx, cy, puff.r);
-    fill.addColorStop(0, "rgba(255,255,255,1)");
-    fill.addColorStop(0.7, "rgba(255,255,255,0)");
-    fill.addColorStop(1, "rgba(255,255,255,0)");
-    body.g.fillStyle = fill;
-    body.g.beginPath();
-    body.g.arc(cx, cy, puff.r, 0, Math.PI * 2);
-    body.g.fill();
-  }
-
-  let canvas = body.canvas;
+  const whites = make();
+  paintWhite(whites.g);
+  let whiteCanvas = whites.canvas;
   if (far) {
     const soft = make();
     soft.g.filter = `blur(${FAR_BLUR}px)`;
-    soft.g.drawImage(body.canvas, 0, 0, cssW, cssH);
+    soft.g.drawImage(whites.canvas, 0, 0, cssW, cssH);
     soft.g.filter = "none";
-    canvas = soft.canvas;
+    whiteCanvas = soft.canvas;
   }
 
-  return { canvas, ax, ay, cssW, cssH, diameter, dpr };
+  const body = make();
+  body.g.filter = "none";
+  body.g.drawImage(shadowSoft.canvas, 0, 0, cssW, cssH);
+  body.g.drawImage(whiteCanvas, 0, 0, cssW, cssH);
+
+  return { canvas: body.canvas, ax, ay, cssW, cssH, diameter, dpr };
 }
 
 function snapDiameter(px: number) {
