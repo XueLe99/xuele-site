@@ -634,6 +634,12 @@ html {
   pointer-events: none;
   background: var(--bg);
 }
+/* Day warp writes --sky-warp (0 at rest, 1 at the section-transition peak).
+   #F6F5F1 shifts toward #EEF1F2 and returns. Night never sets the variable
+   and never matches this tier, so its flat --bg is unchanged. */
+.bg-root:has([data-tier="daywarp"]) {
+  background: color-mix(in srgb, #eef1f2 calc(var(--sky-warp, 0) * 100%), var(--bg));
+}
 .bg-poster {
   position: absolute;
   inset: 0;
@@ -693,12 +699,24 @@ html {
   opacity: calc(1 - var(--tp));
   animation: fx-layer-in 600ms ease-out;
 }
+/* Day sky fades in with --tp (the night layer fades out with it). */
+.bg-live-layer[data-day][data-on] {
+  opacity: var(--tp);
+}
+/* Once the day canvas is up, the dot grid and gold/cyan wash step aside the
+   way the night poster steps aside for the starfield. Other pages keep both. */
+.bg-root:has(.bg-live-layer[data-day][data-on]) .bg-poster-grid,
+.bg-root:has(.bg-live-layer[data-day][data-on]) .bg-poster-day {
+  opacity: 0;
+}
 .bg-poster-stars {
   opacity: calc(1 - var(--tp));
 }
-/* Homepage starfield: the base is a flat --bg, only the section glows add colour. */
-.bg-root:has(.bg-live-layer[data-on]) .bg-poster-stars,
-.bg-root:has(.bg-live-layer[data-on]) .bg-poster-gradients {
+/* Homepage starfield: the base is a flat --bg, only the section glows add colour.
+   :not([data-day]) keeps this off the light sky, so a theme drag can still
+   fade the night poster in while the day canvas fades out. */
+.bg-root:has(.bg-live-layer[data-on]:not([data-day])) .bg-poster-stars,
+.bg-root:has(.bg-live-layer[data-on]:not([data-day])) .bg-poster-gradients {
   opacity: 0;
 }
 /* Readability: dark radial vignette under the (left-aligned) text column. */
@@ -842,43 +860,8 @@ html {
   background: radial-gradient(closest-side, rgb(14 111 120 / 0.12), transparent);
 }
 
-/* Night gradients fade out as --tp rises; .bg-poster-day fades in. */
-
-/* Light homepage clouds (BackgroundLive tier "clouds"). One 72s loop.
-   Reduced motion and effects-off leave each cloud at its --x / --y. */
-.bg-clouds {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-  opacity: var(--tp);
-}
-.bg-cloud {
-  position: absolute;
-  top: var(--y);
-  left: var(--x);
-  width: var(--w);
-  height: var(--h);
-  border-radius: 50%;
-  background: #ffffff;
-  opacity: 0.7;
-  filter: blur(24px);
-}
-@media (prefers-reduced-motion: no-preference) {
-  html:not([data-fx="off"]) .bg-clouds:not([data-still]) .bg-cloud {
-    left: 0;
-    animation: bg-cloud-drift 72s linear infinite;
-    animation-delay: var(--delay);
-  }
-}
-@keyframes bg-cloud-drift {
-  from {
-    transform: translateX(calc(-100% - 48px));
-  }
-  to {
-    transform: translateX(calc(100vw + 48px));
-  }
-}
+/* Night gradients fade out as --tp rises; .bg-poster-day fades in.
+   On the light homepage the day-warp canvas replaces that wash once it is on. */
 
 /* ------------------------------------------------------------------ */
 /* Scroll storytelling (enhancement layer; final state is the default)  */

@@ -119,7 +119,7 @@ export function HomeFx() {
           );
         }
 
-        // Act 4: stars dim to 40%.
+        // Act 4: night stars dim to 40%; the day sky reads this as overcast.
         ScrollTrigger.create({
           trigger: "#act-4",
           start: "top 60%",
@@ -129,7 +129,7 @@ export function HomeFx() {
           },
         });
 
-        // Act 5: stars gather toward the contact button.
+        // Act 5: night stars gather; day motes ease toward the contact button.
         gsap.fromTo(
           sky,
           { gather: 0 },

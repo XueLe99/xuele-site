@@ -1,4 +1,4 @@
-/** Star helpers for the warp starfield (StarfieldWarp.tsx). */
+/** Shared helpers for the warp starfield and the day cloud warp. */
 
 /** 70% white, 20% cool, 10% warm. */
 export const STAR_COLORS = ["#FFFFFF", "#CFE8FF", "#FFE9C4"] as const;

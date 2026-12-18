@@ -11,7 +11,7 @@ import { useCapability, useDesktopPointer, useWebGL2 } from "@/lib/capability";
  * `enabled` is false — the layer is not rendered and its chunk is never
  * requested — on the server, before window load + idle, with
  * prefers-reduced-motion or save-data, with the site's "Effects off" toggle,
- * and without WebGL2. The page then keeps what it had: starfield, clouds, or
+ * and without WebGL2. The page then keeps what it had: starfield, day sky, or
  * the static poster. Light and dark both pass; each layer picks its own palette.
  *
  * `desktop` is ≥768px with a fine pointer; phones get the lighter,

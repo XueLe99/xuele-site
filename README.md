@@ -12,7 +12,7 @@ All copy comes from the approved site copy; nothing on the site is invented.
 
 - **Next.js 16** (App Router, Turbopack) + **TypeScript** + **Tailwind CSS v4**
 - **next-intl** — locales `zh` (default) and `en`, always-prefixed URLs
-- Canvas 2D starfield, **GSAP ScrollTrigger**,
+- Canvas 2D night starfield and day cloud warp, **GSAP ScrollTrigger**,
   **Lenis**, **Motion** — all loaded with dynamic `import()` after window load
   + idle; none of them is in the first-load JS
 - **GSAP motion layer** (`src/components/motion`, with `@gsap/react`,
@@ -93,33 +93,67 @@ The content schema lives in `src/content/schema.ts`; add entries to
 star tile in dark mode; a dot grid in light mode, with the gradients recolored
 gold `#E8C56B` and cyan `#0E6F78` at opacity 0.10 and the stars hidden).
 `<BackgroundLive />` then picks a tier on
-the client and fades the dark starfield in above the poster over 600ms — the poster always
-stays underneath, so there is never a black block.
+the client and fades a canvas in above the poster over 600ms — the poster always
+stays underneath, so there is never an empty block.
 
-| Tier     | When                                                         | What                                                                                                                          |
-| -------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| `poster` | SSR default; dark `saveData`; every page except home         | Static. Light keeps the dot grid and the gold/cyan wash; dark keeps gradients + stars                                        |
-| `clouds` | Homepage, light theme                                        | 3 CSS clouds, `#FFFFFF` at 70%, blur 24px, one 72s drift. Static with reduced motion / effects off. No starfield               |
-| `warp`   | Homepage, dark theme                                         | Canvas 2D (`StarfieldWarp.tsx`): 600 stars (250 <768px), dpr ≤ 1.5, rAF paused while hidden; reduced motion / effects off: one static frame |
+| Tier      | When                                                  | What                                                                                                                                                          |
+| --------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `poster`  | SSR default; `saveData`; every page except home      | Static. Light keeps the dot grid and the gold/cyan wash; dark keeps gradients + stars                                                                        |
+| `daywarp` | Homepage, light theme                                 | Canvas 2D (`DayWarp.tsx`), its own chunk: flying through clouds. Reduced motion / effects off: one static frame of clouds and motes, no loop                 |
+| `warp`    | Homepage, dark theme                                  | Canvas 2D (`StarfieldWarp.tsx`): 600 stars (250 <768px), dpr ≤ 1.5, rAF paused while hidden; reduced motion / effects off: one static frame                  |
 
 The tier is re-evaluated when the effects toggle, the theme or a media query
-changes (`data-tier` on `[data-starfield-slot]` shows the current one). The
+changes (`data-tier` on `[data-starfield-slot]` shows the current one). Each
 canvas is imported only after `load` + `requestIdleCallback`
-(`src/lib/after-load.ts`), and only for the warp tier. Once it is on, the poster's stars and gradients step
-aside: the dark homepage base is a flat `#070A12` and only the section glows
-(effect 12) add colour. Light mode never mounts the canvas.
+(`src/lib/after-load.ts`), and only for its own tier. Once the night canvas is
+on, the poster's stars and gradients step aside: the dark homepage base is a
+flat `#070A12` and only the section glows (effect 12) add colour. Once the day
+canvas is on, the dot grid and the gold/cyan wash step aside the same way.
+Pages other than the homepage keep the light poster. Both canvases cap
+`devicePixelRatio` at 1.5 and pause their loop while the tab is hidden.
 
-Every star has a depth in 0–1 and is projected from the screen centre. There
+Night stars have a depth in 0–1 and are projected from the screen centre. There
 is no idle drift, only twinkle (opacity 0.6 ↔ 1, 3–5s per star); the camera
 only moves during section transitions (effect 12).
 
+The day sky (`DayWarp.tsx`) reads that same camera:
+
+- **Motes** — 200 gold specks (80 below 768px), diameter 2–3px, `#E8C56B`,
+  twinkling 0.15 ↔ 0.6 on the same 3–5s rhythm. During a warp they stretch into
+  streaks of at most 12px. Nearest motes step aside under the hero particles,
+  and hero scroll lifts them by up to 0.1×, nearer ones more.
+- **Clouds** — 40 (20 below 768px), main circle 60–240px by depth on top.
+  Two side circles sit 10–25% of that height lower, one offset 40–60% of the
+  diameter (size 0.55–0.7×) and the other 30–50% (size 0.65–0.8×). A base
+  ellipse 1.8× wide and 0.5× tall fills the dips. The finished cloud is about
+  2.2–2.5× as wide as it is tall. Each blob is white at 0.85 through 45% of
+  its radius and transparent at 70%. A `#E8E2D4` shadow at 0.25 sits 8% lower
+  and is the only layer blurred by 12px. Near clouds leave the white sharp;
+  far clouds blur it by 2px. The shape is painted once per cloud and blitted.
+  Clouds over the text column (container x 0–860px) draw at 0.6× opacity.
+  At rest they drift slowly. During a warp the near clouds scale up, fade and
+  leave through the screen edges. A little hero parallax (0.04×) rides along.
+- **Birds** — on each section transition a flock of 3–5 crosses from one side
+  (22px, 1.5px `#5E574B` stroke, opacity 0.75, wing flap 0.7s). Scrolling down
+  sends them upward. They are not shown otherwise. The hero's own flocks are
+  unchanged.
+- **Background** — at the warp peak the page background shifts `#F6F5F1` toward
+  `#EEF1F2` (`--sky-warp` on `.bg-root`) and returns after. `sky.tint` mixes
+  into motes and clouds, at most 20%.
+- **Lab preview** (`sky.dim`, act 4) — overcast: mote opacity ×0.3, cloud
+  opacity raised to 0.9, and a cool veil `rgba(120,128,140,.08)` over the layer.
+- **Contact** (`sky.gather`, act 5) — motes ease out into a 120px radius around
+  `[data-contact-target]` in about 1.2s. The flock for that transition flies to
+  the button and fades out on arrival; it does not stay.
+
 Scroll linkage goes through `src/lib/sky-store.ts` (a plain mutable object,
 written by ScrollTrigger, read once per frame): `z` / `warp` / `tint` / `base`
-(the section warp, written by `motion/SectionBackdrop.tsx`), `dim` (act 4,
-brightness 40%), `gather` (act 5, stars drift toward `[data-contact-target]`),
-`hero` (nearest stars step aside under the hero particles), `heroScroll` (hero
-parallax: stars rise by up to 0.1x, nearer ones more; written by
-`motion/ParallaxHero.tsx`). The static frame redraws on `notifySky()`.
+(the section warp, written by `motion/SectionBackdrop.tsx`), `dim` (act 4),
+`gather` (act 5), `hero` (nearest night stars and day motes step aside under
+the hero particles), `heroScroll` (hero parallax, written by
+`motion/ParallaxHero.tsx`). Night `base` is 1 over the hero and 0.6 after it;
+the day sky does not dim with `base` (its warp counterpart is the background
+shift). The static frame redraws on `notifySky()`.
 
 ## Scroll storytelling
 
@@ -133,8 +167,8 @@ effects off nothing runs.
 | 1   | Phrases light up muted → text (`--lit`)                                                         | ScrollTrigger scrub           |
 | 2   | Constellation lines draw (600ms), stars light accent; chip ↔ star hover highlight               | Motion `inView` + `animate`   |
 | 3   | Star-trail stroke draws with scroll, nodes pop when reached, entries cross-fade (`motion/ScrollStory.tsx`) | ScrollTrigger                 |
-| 4   | Stars dim                                                                                       | ScrollTrigger → sky store     |
-| 5   | Stars gather                                                                                    | ScrollTrigger → sky store     |
+| 4   | Night stars dim to 40%; day sky goes overcast                                                   | ScrollTrigger → sky store     |
+| 5   | Night stars gather; day motes ease into a 120px radius around the contact button               | ScrollTrigger → sky store     |
 
 Lenis smooth scrolling runs on the homepage for desktop fine pointers only and
 is driven by the GSAP ticker. The act 2 draw-in is desktop-only as well; on
@@ -229,17 +263,20 @@ section's Δz (WhoIAm 0.30, Skills / Experience / Projects 0.35, Lab 0.45,
 Contact 0.30; halved below 768px), the section's glows cross-fade in over the
 previous ones (opacity only), stars streak radially (length = frame Δz ×
 900px, ≤ 18px; below 768px ×450, ≤ 9px), take on up to 30% of the new glow
-colour, and the canvas dips from 0.6 to 0.4 at peak speed. The section heading
+colour, and the canvas dips from 0.6 to 0.4 at peak speed. The day sky, on the same
+scrub, streaks its motes to at most 12px and shifts the page background from
+`#F6F5F1` toward `#EEF1F2` instead of dipping. The section heading
 (the `<h2>`) scales 0.92 → 1 and fades in on the same timeline (power2.out);
 its lines keep the mask reveal of effect 7. Outside the windows the camera is
 still; scrolling back reverses it. While a section is active its main glow
 drifts y -8vh → 8vh, x ±4vw. The starfield is at full opacity over the hero
 and 0.6 after it (blended during the WhoIAm transition).
 
-Reduced motion / effects off: the starfield is a static frame, no warp, no
-tweens; the glows switch instantly when a section's top passes mid-viewport.
-Light theme keeps the layer and recolors it: main glow `#E8C56B`, secondary
-`#0E6F78`, both at opacity 0.12. The starfield stays unmounted.
+Reduced motion / effects off: the sky is a static frame, no warp, no tweens;
+the glows switch instantly when a section's top passes mid-viewport. Light
+theme keeps the glow layer and recolors it: main glow `#E8C56B`, secondary
+`#0E6F78`, both at opacity 0.12. The day canvas stays mounted and draws one
+still frame (clouds and motes, no birds, no drift).
 
 ### Opening intro (effect 11)
 
@@ -273,7 +310,7 @@ Rules the layer follows:
 
 | Hook                                                        | Where                                 | Used by                           |
 | ----------------------------------------------------------- | ------------------------------------- | --------------------------------- |
-| `[data-starfield-slot]` (`data-tier`) inside `<Background />` | `src/components/background`         | Canvas-2D warp starfield          |
+| `[data-starfield-slot]` (`data-tier`) inside `<Background />` | `src/components/background`         | Night starfield or day cloud warp |
 | `#act-0 … #act-5` with `data-act="act-N"`, `data-act-name`  | `src/components/home/Act.tsx`         | ScrollTrigger scenes              |
 | `[data-hero-line]`, `[data-hero-chip]`, `[data-scroll-hint]` | `Hero.tsx`                            | Hero entrance (CSS)               |
 | `[data-title-name]`, `[data-title-tagline]`, `[data-role-decode]`, `[data-intro-hold]` | `Hero.tsx`  | Title intro, role decode          |
@@ -382,7 +419,8 @@ src/
   raw.d.ts                 type for `?raw` imports
   components/
     background/            Background.tsx (poster), BackgroundLive.tsx (tier selection),
-                           StarfieldWarp.tsx (Canvas 2D), star-utils.ts
+                           StarfieldWarp.tsx (night Canvas 2D), DayWarp.tsx (day Canvas 2D),
+                           star-utils.ts
     fx/                    FxProvider.tsx (useFx)
     lab/                   CodeSnippet.tsx (shiki, server), DemoSlot.tsx (lazy mount),
                            SandpackDemo.tsx (the only Sandpack import)
