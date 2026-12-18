@@ -198,12 +198,15 @@ the page without a seam while the faster foreground climbs over the name.
 Light mode swaps in `*-day.svg` (fill only), a warm gold horizon, and the sun
 on the 0.2 layer. That same layer holds 200 sunlight glints (83 below 768px,
 one third of the night starfield), `#E8C56B` dots of 2–3px clustered on the sun,
-twinkling 0.15–0.6 over 3–6s and frozen when motion is reduced. A flock of four
-12px `#B9B09C` birds crosses above the skyline every 20s and is hidden when
-motion is reduced. Particles stay on in both themes: night uses the cyan/gold
-palette at 70% opacity (900 / 300); day uses `#9A6B12` at 35% opacity and half
-the count. Reduced motion and effects off leave the layers at rest and skip
-the WebGL particles, same as before.
+twinkling 0.15–0.6 over 3–6s and frozen when motion is reduced. Two flocks
+cross the open sky (14–22% of the hero, above the skyline and clear of the
+name): five birds in a loose V, then three more 12s later. Each chevron is
+22px wide with a 1.5px `#5E574B` stroke at 75% opacity (multiplied by `--tp`);
+each pass takes 14s. The birds are hidden when motion is reduced or effects
+are off. Particles stay on in both themes: night uses the cyan/gold
+palette at 70% opacity (900 / 300); day uses `#9A6B12` at 35% opacity, half
+the count, and 60% of the night particle size. Reduced motion and effects off
+leave the layers at rest and skip the WebGL particles, same as before.
 
 **Placeholder art** — `public/parallax/skyline.svg`, `hills.svg`,
 `foreground.svg` and the `-day.svg` fill variants are generated placeholders

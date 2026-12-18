@@ -15,6 +15,8 @@ const Antigravity = dynamic(() => import("@/components/Antigravity"), { ssr: fal
 const NIGHT_COLORS = ["#6EE7F2", "#E8C56B", "#CFE8FF"];
 /** Daytime dust. Passed as-is (no Antigravity lightMode remap). */
 const DAY_COLOR = "#9A6B12";
+/** Night specks are 0.7. Day is 60% of that so the dust stays behind the birds. */
+const DAY_PARTICLE_SIZE = 0.7 * 0.6;
 
 /**
  * Hero-only particle layer, stacked above the starfield (never replacing it).
@@ -23,7 +25,7 @@ const DAY_COLOR = "#9A6B12";
  * - While it is up the starfield hides its nearest stars (`sky.hero`), so the
  *   two layers do not compete.
  * - Not rendered at all when useWebglFx() says no; the starfield / poster stays.
- * - Light theme: gold dust (#9A6B12, 35% opacity, half the count). No stars.
+ * - Light theme: gold dust (#9A6B12, 35% opacity, half the count, 60% size). No stars.
  * - Listens on `window`, so the layer itself stays `pointer-events: none`.
  */
 export function HeroFx() {
@@ -105,7 +107,7 @@ export function HeroFx() {
               <Antigravity
                 colors={[DAY_COLOR]}
                 count={dayCount}
-                particleSize={0.7}
+                particleSize={DAY_PARTICLE_SIZE}
                 ringRadius={6}
                 magnetRadius={8}
                 opacity={0.35}
